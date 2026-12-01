@@ -124,6 +124,23 @@ const preparerSort = (cas) => {
   octetDS(cas, 0x3f9b, alea(4));
   cas.etat.di = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
 };
+// Événement scripté de fouille : DI la fiche courante, points de corps de 0 à 3, objet porté ou
+// non, coffres et clés déjà ramassés, zones déjà fouillées, héros sur les cases du trône de Melar.
+const preparerEvenementFouille = (cas) => {
+  const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+  cas.etat.di = fiche;
+  cas.etat.dx = alea(300);
+  cas.etat.si = [0x9a, 0x22e, 0xa4][alea(3)];
+  octetDS(cas, fiche + 6, alea(4));
+  octetDS(cas, fiche + 0x0f, alea(2) ? 0x40 : 0);
+  octetDS(cas, fiche + 0x10, alea(16));
+  octetDS(cas, 0x3fa7, (fiche - 0x4663) / 26 + (alea(4) === 0 ? 3 : 0) & 3);
+  octetDS(cas, 0x3fbe, alea(4));
+  octetDS(cas, 0x3fe8, alea(5));
+  for (const zone of [0x21, 0x25, 0x26, 0x27]) octetDS(cas, 0x4b9b + zone, alea(2) ? 0xff : 0);
+  if (alea(3) === 0) { octetDS(cas, fiche + 4, 0xeb); octetDS(cas, fiche + 5, 0x56); }
+  if (alea(4) === 0) { const autre = 0x4663 + 26 * alea(4); octetDS(cas, autre + 4, 0xb7); octetDS(cas, autre + 5, 0x56); }
+};
 const preparerEvenements = (cas, quetes) => {
   octetDS(cas, 0x3f92, quetes[alea(quetes.length)]);
   const valeurs = [0, 1, 2, 0x80, 0x81, 0x82, 0xff];
@@ -292,6 +309,12 @@ const ENTREES = {
   evenements_quete: (cas) => preparerEvenements(cas, [1, 6, 9, 0x0f, 0x10, 0, 3]),
   evenements_tour: (cas) => preparerEvenements(cas, [5, 0x0b, 0, 2]),
   evenements_et_piege: (cas) => { preparerEvenements(cas, [5, 0x0b, 0]); preparerPiege(cas, alea(3)); },
+  ...Object.fromEntries(['evt_coffre_desarme_2', 'fouille_vide', 'evt_coffre_potion_50', 'evt_armoire', 'evt_coffre_100',
+    'evt_lance', 'evt_coffre_magnus', 'evt_cle_melar', 'evt_talisman', 'evt_armure_borin', 'evt_coffre_karlen',
+    'evt_coffre_course', 'evt_or_mine', 'evt_coffre_200', 'prend_lame_esprit', 'evt_coffre_200_b', 'evt_coffre_250',
+    'evt_coffre_300', 'evt_coffre_350', 'evt_trone_500', 'evt_coffre_400', 'evt_coffre_potion_100', 'coffre_potion',
+    'potion_or_message_b', 'coffre_fleche', 'coffre_desarme', 'cles_agrain', 'evt_baguette', 'evt_bouclier',
+    'evt_coffre_piege', 'coffre_gargouille'].map((nom) => [nom, preparerEvenementFouille])),
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {

@@ -26,6 +26,7 @@ import { Monstres } from './monstres.js';
 import { Pieges } from './pieges.js';
 import { Sorts } from './sorts.js';
 import { Evenements } from './evenements.js';
+import { EvenementsFouille, EVENEMENTS_FOUILLE } from './evenements-fouille.js';
 import { Fiche } from './donnees.js';
 
 // Adresse de retour réservée : le segment de code de QUEST s'arrête à 0x97C0.
@@ -445,6 +446,18 @@ export const ROUTINES_QUEST = {
       },
     },
   }), {}),
+  // ---- Événements scriptés de fouille (evenements-fouille.js). Appelés par la table
+  // evenements_fouille avec DI = la fiche ; potion_or_message_b reçoit aussi DX (or) et SI (message).
+  ...Object.fromEntries(EVENEMENTS_FOUILLE.map(([adresse, nom, methode]) => [adresse, {
+    nom, cout: 10, sortie: [], etapes: true,
+    executer: ({ evenementsFouille }, m) => {
+      const effet = nom === 'potion_or_message_b'
+        ? evenementsFouille.potionPuisOrB(m.di, m.dx, m.si)
+        : evenementsFouille[methode](m.di);
+      return effet && typeof effet.next === 'function' ? effet : (function* () { return effet; }());
+    },
+  }])),
+
   // ---- Événements de quête (evenements.js)
   0x06b4: {
     nom: 'quete_continue', cout: 9, sortie: ['ax', 'zf', 'cf'],
@@ -532,5 +545,6 @@ export function creerJeu(machine) {
   jeu.pieges = new Pieges(jeu);
   jeu.sorts = new Sorts(jeu);
   jeu.evenements = new Evenements(jeu);
+  jeu.evenementsFouille = new EvenementsFouille(jeu);
   return jeu;
 }
