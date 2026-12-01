@@ -16,6 +16,7 @@ const RETOUR = 0xfffe;                       // adresse de retour fictive : fin 
 const DS = 0x1000 + 0x97c;                   // segment de données relogé
 const PILE = 0x9000;                         // pile hors des données : ses restes ne comptent pas
 const REGISTRES = ['ax', 'bx', 'cx', 'dx', 'si', 'di', 'bp'];
+const IMMOBILE_MAX = 1e6;                     // passages sans que le temps avance : cas arrêté (« bloqué »)
 const LIMITE = 300e6;                        // instructions au plus par cas (100 s de jeu)
 const LECTURES_PAR_CLIC = 40;                // les boutons changent d'état toutes les 40 lectures de la souris
 // TEMOIN=e0e : compte les cas où cet octet de DS change (pour vérifier qu'un chemin rare est couvert).
@@ -466,8 +467,13 @@ function executer(table, adresse, fin, { etat, memoire, clicGauche, souris }) {
     sequenceBoutons = clicGauche ? [0, 1, 0, 2] : [0, 2];
     lectures = 0;
     const fins = new Set([].concat(fin ?? []));    // fin : une adresse ou une liste
+    let dernierTemps = m.t;
+    let immobile = 0;
     while (ip !== RETOUR && !fins.has(ip)) {
       if (m.t > t + LIMITE) { erreur = 'trop long'; break; }
+      if (m.t === dernierTemps) {                        // le temps n'avance plus : attente d'une touche BIOS
+        if (++immobile > IMMOBILE_MAX) { erreur = 'bloqué'; break; }
+      } else { immobile = 0; dernierTemps = m.t; }
       const f = table[ip];
       if (!f) throw new Error(`IP ${ip.toString(16)} hors du code`);
       ip = f(m, ip);

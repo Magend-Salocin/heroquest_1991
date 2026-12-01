@@ -129,7 +129,7 @@ Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identiq
 | Socle | | 0 | vidéo VGA, palette et fondus, texte, souris, clavier, minuterie, fichiers, son | | |
 | **Total** | | **76 / 381** | | **12 leçons** | |
 
-Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lancement du 27 novembre 2026 s'est arrêté sur 4 écarts sans laisser de sortie ; relancé routine par routine le 1er décembre, résultat à reporter ici.
+Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lancement du 27 novembre 2026 s'est arrêté sur 4 écarts sans laisser de sortie. Le 1er décembre, un cas de `tour_personnage` tournait sans fin dans la version générée (attente d'une touche, temps arrêté) : `lisible.mjs` arrête maintenant ces cas (« bloqué »). Contrôle relancé sur les 76 routines, résultat à reporter ici.
 
 ### Vue moderne et graphismes
 

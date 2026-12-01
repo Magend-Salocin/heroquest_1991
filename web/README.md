@@ -109,7 +109,7 @@ TEMOIN=e0e node lisible.mjs 60 attaque_heros # compte aussi les cas où DS:0E0E 
 GENERE=1 node essai.mjs 5 gen.png "…"        # le même parcours avec le code généré seul, pour comparer les captures
 ```
 
-`lisible.mjs` mène d'abord le jeu jusqu'au plateau de la 1re quête, puis tire au hasard la graine, les fiches, le monstre visé, l'état du tour et les alentours du héros (murs, portes, occupants, zones), avec des scénarios ciblés (voie libre, piège caché, téléport du château, pièce tournante). Il compare toute la mémoire (données, écran, images), sauf la pile. Les boîtes de message et les attentes de clic reçoivent des clics simulés (droit, ou gauche sur OUI), réglés sur le nombre de lectures de la souris et non sur le temps, qui diffère de quelques instructions entre les deux versions.
+`lisible.mjs` mène d'abord le jeu jusqu'au plateau de la 1re quête, puis tire au hasard la graine, les fiches, le monstre visé, l'état du tour et les alentours du héros (murs, portes, occupants, zones), avec des scénarios ciblés (voie libre, piège caché, téléport du château, pièce tournante). Il compare toute la mémoire (données, écran, images), sauf la pile. Un cas s'arrête « trop long » après 300 millions d'instructions, ou « bloqué » quand le temps du jeu n'avance plus (attente d'une touche par le BIOS) ; l'arrêt doit être le même dans les deux versions. Les boîtes de message et les attentes de clic reçoivent des clics simulés (droit, ou gauche sur OUI), réglés sur le nombre de lectures de la souris et non sur le temps, qui diffère de quelques instructions entre les deux versions.
 
 Le champ `fin` d'une routine peut être une liste d'adresses : `utilise_objet` finit vers la page d'objets, sa boucle, ou la fermeture de l'inventaire.
 
