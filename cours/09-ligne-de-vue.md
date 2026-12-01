@@ -45,6 +45,20 @@ if (bord !== 0 && (!(bord & masque.porte) || !(bord & PORTE_OUVERTE))) {
 
 Puis, sauf pour la dernière case (la cible elle-même), un meuble ou un personnage peut couper la vue.
 
+### Les cases alignées
+
+L'autre forme de vue est plus simple : à chaque redessin du plateau, `vueAlignee` part de la case du héros dans les quatre directions et marque les cases vues jusqu'au premier mur ou à la première porte fermée. Un monstre croisé en chemin devient actif. Pas de diagonale, pas de Bresenham : quatre boucles qui avancent d'une case et testent le bord franchi.
+
+```js
+} else if (direction === 'gauche') {
+  if (x === 0) return;
+  if (!this.passe(d.octet(murs), MUR.gauche, PORTE.gauche)) return;
+  suivante = murs - 1; x -= 1;
+}
+```
+
+Vers le haut, l'original teste `x === 0` au lieu de `y === 0` : en colonne 0, rien n'est vu vers le haut, et ailleurs seul un mur arrête le balayage (les quêtes en ont toujours un avant le bord, voir [03-regles.md](../original/notes/03-regles.md#ligne-de-vue)).
+
 ## Ce qu'en faisait la machine de 1991
 
 Le 8086 a une instruction `loop` : elle retire 1 au registre CX et reboucle tant qu'il n'est pas nul. C'est la façon la plus courte d'écrire une boucle comptée, et elle impose son compteur : CX, ou sa moitié basse CL quand la haute vaut 0.

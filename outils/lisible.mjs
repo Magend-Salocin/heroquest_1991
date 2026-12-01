@@ -244,6 +244,16 @@ const ENTREES = {
     cas.etat.bx = 0x586f + alea(494);
     cas.etat.si = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
   },
+  // Cases alignées : héros quelque part (souvent en colonne 0, 12 ou 13), monstres et portes semés.
+  vue_alignee: (cas) => {
+    const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+    if (alea(2)) octetDS(cas, fiche + 1, [0, 12, 13][alea(3)]);
+    if (alea(6) === 0) octetDS(cas, 0x3f92, 9);
+    semerObstacles(cas);
+    semerPortesEtPieges(cas);
+  },
+  marque_case_ligne: (cas) => { const x = alea(26); const y = alea(19); cas.etat.bx = 0x546f + y * 26 + x; cas.etat.cx = (y << 8) | x; },
+  reveille_monstre_case: (cas) => { semerObstacles(cas); cas.etat.bx = 0x566f + alea(494); },
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {

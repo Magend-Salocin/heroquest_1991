@@ -358,6 +358,20 @@ export const ROUTINES_QUEST = {
     nom: 'tir_ligne_libre', cout: 130, sortie: ['ax', 'bx', 'cx', 'dx', 'si', 'di'],
     executer({ ligneDeVue }) { ligneDeVue.tirLigneLibre(); },
   },
+  0x2702: {
+    nom: 'vue_alignee', cout: 20, sortie: [], etapes: true,
+    executer: ({ ligneDeVue }) => ligneDeVue.vueAlignee(),
+  },
+  0x27f9: {
+    nom: 'marque_case_ligne', cout: 12, sortie: [],
+    // Entrée BX la case (grille des zones), CL x, CH y.
+    executer({ ligneDeVue }, m) { ligneDeVue.marquerCaseLigne(m.bx, m.cx & 0xff, m.cx >> 8); },
+  },
+  0x2810: {
+    nom: 'reveille_monstre_case', cout: 15, sortie: ['bx'], etapes: true,
+    // Entrée BX : la case dans la grille des murs.
+    executer: ({ ligneDeVue }, m) => ligneDeVue.reveillerMonstreCase(m.bx),
+  },
 
   // ---- Monstres (monstres.js)
   0x5d7f: {
