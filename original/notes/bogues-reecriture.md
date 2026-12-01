@@ -85,3 +85,9 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | --- | --- | --- |
 | `sort_guerison` (0x0F06) | La guérison du corps (sort 12) peut viser un monstre (`proprietes_sorts` = 3). SI est alors l'enregistrement du monstre : ses drapeaux (+6) gagnent 4, plafonnés par l'octet lu en DS:4394 + 5, après la table des points de départ. | 03-regles.md, « Sorts » |
 | `sort_feu_colere` (0x0FBC), `sort_boule_feu` | Un héros qui résiste au feu (bouclier blanc) reçoit le message 0x78 de la boule de feu, même pour le feu de colère. Le feu de colère tue un héros à 1 point ; à 0, le compteur passe à 255. | |
+
+## Fin de quête
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `quete_continue` (0x06B4) | Rend AL, mais l'appelant de 0x1119 (fin d'une attaque ou d'un sort) teste ZF, laissé par la dernière comparaison. Hors de la 2e quête, quand tous les héros sont éliminés, cette comparaison est celle du numéro de quête à 1 : ZF = 0, et le message « LES JOUEURS SONT TOUS ELIMINES » de ce chemin n'est pas affiché. Les autres appelants testent AL. | |

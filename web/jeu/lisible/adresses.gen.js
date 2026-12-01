@@ -174,6 +174,7 @@ export const QUEST = {
   fin_course: 0x1a04,
   fin_or_faux: 0x1912,
   message_puis_sortie: 0x1a35,
+  pause_puis_fin_fouille: 0x1a4a,
   heros_hors_quete: 0x26e2,
   ajoute_or: 0x6906,
   ajoute_or_di: 0x690a,

@@ -325,6 +325,7 @@
 0x1a04  etiq  fin_course             quête 9 : retire l'objet de quête (+0x0F bit 0x40)
 0x1912  etiq  fin_or_faux            quête 10 : l'or de la mine était faux, 5000 pièces retirées
 0x1a35  code  message_puis_sortie    affiche le message SI, puis apres_sortie
+0x1a4a  etiq  pause_puis_fin_fouille pause_150, puis la fin de fouille (zones_actives, redessin_plateau)
 0x26e2  code  heros_hors_quete       pose le bit du héros DS:3FCA dans etat_quete et heros_absents
 0x6906  code  ajoute_or              ajoute DX pièces au héros courant (rien si l'or atteint déjà 9999)
 0x690a  code  ajoute_or_di           même chose pour la fiche DI

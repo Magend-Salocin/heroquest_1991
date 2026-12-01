@@ -124,6 +124,17 @@ const preparerSort = (cas) => {
   octetDS(cas, 0x3f9b, alea(4));
   cas.etat.di = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
 };
+const preparerEvenements = (cas, quetes) => {
+  octetDS(cas, 0x3f92, quetes[alea(quetes.length)]);
+  const valeurs = [0, 1, 2, 0x80, 0x81, 0x82, 0xff];
+  octetDS(cas, 0x3fbf, valeurs[alea(valeurs.length)]);
+  octetDS(cas, 0x3fc0, valeurs[alea(valeurs.length)]);
+  octetDS(cas, 0x3fc1, alea(16));
+  octetDS(cas, 0x3fc3, alea(3) === 0 ? 1 : 0);
+  octetDS(cas, 0x3fa7, alea(4));
+  const message = alea(3) === 0 ? 0x94 : 0;
+  octetDS(cas, 0x3fea, message); octetDS(cas, 0x3feb, 0);
+};
 const preparerPiege = (cas, piege) => {
   octetDS(cas, 0x3fc2, piege);
   const sprite = lireOctetDS(cas, 0x4639) | (lireOctetDS(cas, 0x463a) << 8);
@@ -272,6 +283,15 @@ const ENTREES = {
   reveille_monstre_case: (cas) => { semerObstacles(cas); cas.etat.bx = 0x566f + alea(494); },
   ...Object.fromEntries(['sort_brume', 'sort_guerison', 'sort_sommeil', 'sort_tempete', 'sort_vent', 'sort_genie', 'sort_courage',
     'sort_boule_feu', 'sort_feu_colere', 'sort_traverse_roche', 'sort_peau_pierre'].map((nom) => [nom, preparerSort])),
+  // Événements de quête : quêtes concernées, drapeaux et message en attente au hasard.
+  quete_continue: (cas) => {
+    octetDS(cas, 0x3fc6, alea(2) ? 0x0f : alea(16));
+    octetDS(cas, 0x3f92, alea(2) ? 1 : alea(24));
+    octetDS(cas, 0x46cb, alea(2));
+  },
+  evenements_quete: (cas) => preparerEvenements(cas, [1, 6, 9, 0x0f, 0x10, 0, 3]),
+  evenements_tour: (cas) => preparerEvenements(cas, [5, 0x0b, 0, 2]),
+  evenements_et_piege: (cas) => { preparerEvenements(cas, [5, 0x0b, 0]); preparerPiege(cas, alea(3)); },
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {
@@ -484,6 +504,7 @@ function executer(table, adresse, fin, { etat, memoire, clicGauche, souris }) {
   const resultat = { duree: m.t - t, sp: m.sp, ip, erreur, memoire: m.mem.slice() };
   for (const r of REGISTRES) resultat[r] = m[r];
   resultat.cf = m.cf;
+  resultat.zf = m.zf;
   return resultat;
 }
 

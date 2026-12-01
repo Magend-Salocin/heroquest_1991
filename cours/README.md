@@ -38,6 +38,7 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 | 10 | [Le tour des monstres](10-monstres.md) | intelligence simple (glouton), drapeaux du processeur, boucle de tour |
 | 11 | [Les pièges](11-pieges.md) | code qui se modifie lui-même, effets de bord du hasard |
 | 12 | [Les sorts](12-sorts.md) | table de routines (pointeurs de fonctions), sortie commune, mêmes données pour deux types |
+| 13 | [Les événements de quête](13-evenements.md) | drapeaux d'événements, valeur de retour et indicateurs du processeur |
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 

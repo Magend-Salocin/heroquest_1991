@@ -25,6 +25,7 @@ import { LigneDeVue } from './ligne-de-vue.js';
 import { Monstres } from './monstres.js';
 import { Pieges } from './pieges.js';
 import { Sorts } from './sorts.js';
+import { Evenements } from './evenements.js';
 import { Fiche } from './donnees.js';
 
 // Adresse de retour réservée : le segment de code de QUEST s'arrête à 0x97C0.
@@ -444,6 +445,24 @@ export const ROUTINES_QUEST = {
       },
     },
   }), {}),
+  // ---- Événements de quête (evenements.js)
+  0x06b4: {
+    nom: 'quete_continue', cout: 9, sortie: ['ax', 'zf', 'cf'],
+    // Sortie AL, et les drapeaux de la dernière comparaison (un appelant teste ZF).
+    executer({ evenements }) { evenements.queteContinue(); },
+  },
+  0x0480: {
+    nom: 'evenements_quete', cout: 15, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.evenementsQuete(),
+  },
+  0x06d6: {
+    nom: 'evenements_tour', cout: 15, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.evenementsTour(),
+  },
+  0x06d0: {
+    nom: 'evenements_et_piege', cout: 3, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.evenementsEtPiege(),
+  },
   0x26af: {
     nom: 'trois_des_un_point', cout: 150, sortie: [], etapes: true, fin: [0x10d2],
     // Entrée BX : la case de l'éboulis (grille des occupants), SI : la fiche du héros.
@@ -512,5 +531,6 @@ export function creerJeu(machine) {
   jeu.monstres = new Monstres(jeu);
   jeu.pieges = new Pieges(jeu);
   jeu.sorts = new Sorts(jeu);
+  jeu.evenements = new Evenements(jeu);
   return jeu;
 }
