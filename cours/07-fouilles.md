@@ -82,6 +82,17 @@ Le code d'origine ne fait pas « appeler l'affichage, puis revenir, puis revenir
 
 Un monstre errant cherche la première case libre à côté du héros (en haut, à droite, en bas, à gauche). S'il n'y en a pas, la pièce redevient fouillable, et tout recommence : nouvelle vérification des monstres, nouvelle carte. C'est le `for (;;)` de `fouillerTresor`. La boucle finit toujours, parce que la pioche contient toujours des cartes d'or, qui sont remises dessous.
 
+### Les événements scriptés
+
+Une pièce dont la quête a prévu quelque chose (un coffre, un objet, un piège) a un numéro d'événement au lieu de 0. La fouille appelle alors la routine de ce numéro dans la table `evenements_fouille` : 31 petites routines, dans [evenements-fouille.js](../web/jeu/lisible/evenements-fouille.js). Elles partagent leurs fins : de l'or puis un message, une potion puis de l'or, un message puis la sortie.
+
+```js
+*coffre250() { return yield* this.orPuisMessage(250, 0x246); }
+*coffre300() { return yield* this.orPuisMessage(300, 0x22a); }
+```
+
+Certaines remettent leur numéro dans la table pour qu'une autre fouille les retrouve : les trois coffres du prince Magnus, à porter un par un, ou les clés d'Agrain, une par héros.
+
 ## Ce qu'en faisait la machine de 1991
 
 Faire remonter 25 octets à chaque tirage coûte une petite boucle, mais le 8086 a des instructions faites pour ça (`lodsb` lit un octet et avance, `loop` décompte). Un pointeur de début qui avance, sans rien recopier, aurait été plus rapide, mais aurait demandé de gérer le retour au début du tableau (une file circulaire). Avec 25 cartes, la simplicité l'emporte.

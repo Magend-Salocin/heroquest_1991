@@ -91,3 +91,11 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | Routine | Constat | Note à revoir |
 | --- | --- | --- |
 | `quete_continue` (0x06B4) | Rend AL, mais l'appelant de 0x1119 (fin d'une attaque ou d'un sort) teste ZF, laissé par la dernière comparaison. Hors de la 2e quête, quand tous les héros sont éliminés, cette comparaison est celle du numéro de quête à 1 : ZF = 0, et le message « LES JOUEURS SONT TOUS ELIMINES » de ce chemin n'est pas affiché. Les autres appelants testent AL. | |
+
+## Événements scriptés de fouille
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `evt_coffre_400` (0x710E) | 400 pièces d'or, mais le message annonce 200. | |
+| `evt_coffre_100` (0x6F63) | Le piège du coffre est évité si la zone 37 a été fouillée (portes_fouillees = FFh), mais le test lit un mot : il faut aussi que l'octet de la zone 38 vaille 0. | |
+| `evt_cle_melar` (0x6FFA) | Le trône qui glisse va en (20, 4), ou en (20, 2) si un héros occupe (20, 4) ; si les deux cases sont occupées, il disparaît. Seules les 4 premières fiches sont regardées. | |
