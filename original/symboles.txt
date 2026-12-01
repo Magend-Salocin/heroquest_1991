@@ -335,7 +335,8 @@
 # ---- Pièges (voir original/notes/03-regles.md#pièges)
 0x45a6  table pieges                 pour les codes 0x32 à 0x36 : nouveau code de la case, type de piège déclenché
 0x4dc7  code  entre_piege            le héros entre sur une case de code < 0x37 : change le code, pose DS:3FC2, arrête le déplacement
-0x2575  etiq  declenche_piege        applique le piège DS:3FC2 au héros courant ; 1 fosse cachée
+0x2575  code  declenche_piege        applique le piège DS:3FC2 au héros courant ; 1 fosse cachée ; atteinte par un saut depuis evenements_et_piege
+0x10d2  etiq  mort_puis_fin_action   mort_heros (fiche SI), puis fin_action
 0x2666  etiq  chute_maconnerie       un dé : sur un 6 et sans casque, 1 point de corps perdu
 0x1287  code  personnage_en_dx       AL = 1 si un personnage est sur la case DX
 0x3fc2  var   piege_en_cours         type de piège à appliquer (0 aucun)

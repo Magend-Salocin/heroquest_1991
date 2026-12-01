@@ -70,3 +70,11 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | `case_libre` (0x248B) | Les personnages qui bloquent une case sont cherchés dans les fiches 0 à 3 seulement (`cmp ch, 4`) : Sir Ragnar (fiche 4) ne bloque jamais le chemin d'un monstre, qui peut passer sur sa case. | 03-regles.md, « Monstres » : « un autre héros ... le bloque » |
 | `tour_monstre` (0x2217) | Le personnage visé (DS:3FBC) reçoit le type du personnage (+0x19), puis sert de numéro de fiche dans `case_cible` : juste tant que les fiches sont rangées dans l'ordre des types, ce qui est toujours le cas. Le test `resultat_vise = 3` après `monstre_vise` n'est jamais vrai : `monstre_vise` ne rend que 0, 1 ou 2. | |
 | `monstre_vise` (0x22C3) | Le chemin n'est pas un L : il essaie un axe, se rabat sur l'autre quand le premier est aligné ou bloqué, puis revient au premier. La limite de longueur ne joue jamais (retenue de `pas_chemin`, déjà décrit dans 03-regles.md). | 03-regles.md : « Le chemin est en L » |
+
+## Pièges
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `trois_des_un_point` (0x26AF) | Trois dés de combat sont lancés (`compte_cranes`, DH = 3), mais le résultat n'est pas lu : le héros sous le rocher perd toujours 1 point de corps. Les dés font seulement avancer le hasard. | 03-regles.md, « Pièges » |
+| `trois_des_un_point` | L'adresse de l'éboulis est écrite dans le code (opérande de `mov bx` en 0x26C9) et l'éboulis n'est posé que si le héros meurt. S'il survit, le rocher « bouche le passage » sans qu'aucun éboulis n'apparaisse. | 03-regles.md : « un éboulis est posé en (25, 7) » |
+| `piege_des`, rocher des quêtes 5 et 12 | `case_libre` saute le personnage visé, ici le héros qui a déclenché le piège : seul un autre héros peut être blessé par le rocher. | |

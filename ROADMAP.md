@@ -73,7 +73,7 @@ Reste :
 
 1. Comparer des écrans pixel à pixel avec des captures de DOSBox-X (le contrôle prévu), et rejouer une partie avec la même graine sur les deux.
 2. Son : fait en phase 4 (WAV de l'AdLib).
-3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 59 routines sur 380 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
+3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 62 routines sur 381 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
 
 ## Phase 4 : PHP et finition
 
@@ -92,7 +92,7 @@ But : se servir du jeu pour enseigner la programmation, et proposer une seconde 
 | 2 | Inspecteur (`?inspecteur=1`) | fait le 27 novembre 2026 |
 | 3 | Dossier `cours/` et leçon 1 (hasard et dés) | fait le 27 novembre 2026 |
 | 4 | Leçons du code déjà réécrit (routines par étapes, combat, déplacement, tour) | fait le 27 novembre 2026 (leçons 2 à 5) |
-| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 10 leçons, 59 routines ; détail dans « Suivi » ci-dessous |
+| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 11 leçons, 62 routines ; détail dans « Suivi » ci-dessous |
 | 6 | Prompts des graphismes (`docs/prompts-interface.md`) | fait le 27 novembre 2026 ; planches à générer |
 | 7 | Script de découpe des planches | fait le 27 novembre 2026 (`outils/decouper-planches.py`, `outils/planches.json`) |
 | 8 | Vue moderne : plateau en lecture seule | fait le 27 novembre 2026 (`?vue=moderne`, formes simples en attendant les planches) |
@@ -117,7 +117,8 @@ Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identiq
 | Tour d'un personnage | `tour.js` | 5 | panneau d'icônes (`icones_actives`, `survol_icones`), mode attaque et désignation | [5](cours/05-tour.md) | 18 nov. |
 | Objets (inventaire) | `inventaire.js` | 6 | écran de l'inventaire (`inventaire_sorts`, `dessine_objets`, `barre_texte`), trousse à outils (`piege_case`), choix d'un sort et génie | [6](cours/06-objets.md) | 27 nov. |
 | Fouille du trésor | `fouilles.js` | 5 | les 30 événements scriptés de fouille (`evenements_fouille`) | [7](cours/07-fouilles.md) | 27 nov. |
-| Portes secrètes et pièges cherchés | `fouilles.js` | 4 | déclenchement des pièges (`piege_des`, `trois_des_un_point`, code automodifié en 0x26C9) | [8](cours/08-portes-secretes.md) | 27 nov. |
+| Portes secrètes et pièges cherchés | `fouilles.js` | 4 | | [8](cours/08-portes-secretes.md) | 27 nov. |
+| Pièges déclenchés | `pieges.js` | 3 | | [11](cours/11-pieges.md) | 1er déc. |
 | Ligne de vue | `ligne-de-vue.js` | 6 | cases alignées (`vue_alignee`, `vue_haut`, `vue_bas`…) | [9](cours/09-ligne-de-vue.md) | 27 nov. |
 | Monstres | `monstres.js` | 8 | pas de la brume (`circuit_brume`, `brume_de_mort`), morts des monstres spéciaux (`retire_monstre`, primes) | [10](cours/10-monstres.md) | 1er déc. |
 | Sorts | | 0 | `action_sort`, `effets_sorts` (12 sorts), choix des sorts au départ | | |
@@ -126,7 +127,7 @@ Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identiq
 | Écrans | | 0 | menu titre, héros, armurerie, choix de la quête, briefing, carte, boîtes de message, sauvegarde | | |
 | Affichage du plateau | | 0 | vue de la zone, sols, murs, portes, sprites, carte (`dessine_carte`) | | |
 | Socle | | 0 | vidéo VGA, palette et fondus, texte, souris, clavier, minuterie, fichiers, son | | |
-| **Total** | | **59 / 380** | | **10 leçons** | |
+| **Total** | | **62 / 381** | | **11 leçons** | |
 
 Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lancement du 27 novembre 2026 s'est arrêté sur 4 écarts sans laisser de sortie ; relancé routine par routine le 1er décembre, résultat à reporter ici.
 
@@ -143,7 +144,7 @@ Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lance
 ### Prochaines actions, dans l'ordre
 
 1. Relever les 4 écarts du contrôle d'ensemble et les corriger dans le code lisible.
-2. Réécriture : déclenchement des pièges, puis cases alignées (petits sous-systèmes qui complètent les leçons 8 et 9).
+2. Réécriture : cases alignées (complète la leçon 9).
 3. Réécriture : sorts, puis événements de quête, puis fin de quête, chacun avec sa leçon.
 4. Générer les planches des graphismes, les découper, puis l'étape 11.
 5. Phase 3, Reste 1 : comparer des écrans avec DOSBox-X.

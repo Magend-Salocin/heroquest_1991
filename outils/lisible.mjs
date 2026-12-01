@@ -108,6 +108,26 @@ const monstrePres = (cas) => {
   else octetDS(cas, fiche + 0x18, lireOctetDS(cas, fiche + 0x18) & 0xfe);
   return monstre;
 };
+const preparerPiege = (cas, piege) => {
+  octetDS(cas, 0x3fc2, piege);
+  const sprite = lireOctetDS(cas, 0x4639) | (lireOctetDS(cas, 0x463a) << 8);
+  octetDS(cas, sprite, alea(5) === 0 ? 2 : 0);
+  const quete = [0, 0, 4, 0x0b][alea(4)];
+  octetDS(cas, 0x3f92, quete);
+  const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+  octetDS(cas, fiche + 6, 1 + alea(3));
+  octetDS(cas, fiche + 0x13, alea(2) ? 0x02 : 0);
+  octetDS(cas, 0x3fa7, (fiche - 0x4663) / 26);
+  octetDS(cas, 0x3fc5, alea(2) ? 0x0e : alea(16));
+  const index = alea(494);
+  octetDS(cas, 0x3fec, index & 0xff); octetDS(cas, 0x3fed, index >> 8);
+  if (alea(2)) {                                                    // un autre héros sous le rocher
+    const [x, y] = quete === 0x0b ? [0, 0] : [25, 7];
+    const autre = 0x4663 + 26 * ((((fiche - 0x4663) / 26) + 1 + alea(3)) % 4);
+    octetDS(cas, autre, 1); octetDS(cas, autre + 1, x); octetDS(cas, autre + 2, y);
+    octetDS(cas, autre + 6, 1 + alea(3));
+  }
+};
 // Pioche des trésors : les 25 cartes mélangées, puis FFh ; carte_tresor (DS:4655) sur le FFh.
 // Une fois sur quatre, des cartes sont déjà sorties du jeu ; celles qui sont toujours remises sous
 // la pioche (or, arbalète, monstres) restent : sans carte d'or, une pioche de monstres errants
@@ -215,6 +235,15 @@ const ENTREES = {
   monstre_vise: (cas) => { cas.etat.di = monstrePres(cas); cas.etat.si = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8); },
   tour_monstre: (cas) => { cas.etat.di = monstrePres(cas); },
   tour_morcar: (cas) => { monstrePres(cas); },
+  // Pièges : piège en cours (1 à 4), sprite au repos le plus souvent, quêtes 5 et 12 (rocher),
+  // héros à 1 ou 2 points, casque ou non, héros sous le rocher.
+  declenche_piege: (cas) => preparerPiege(cas, alea(5)),
+  piege_des: (cas) => { const piege = 2 + alea(3); preparerPiege(cas, piege); cas.etat.ax = piege; },
+  trois_des_un_point: (cas) => {
+    preparerPiege(cas, 4);
+    cas.etat.bx = 0x586f + alea(494);
+    cas.etat.si = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+  },
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {

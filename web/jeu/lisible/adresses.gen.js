@@ -179,6 +179,7 @@ export const QUEST = {
   ajoute_or_di: 0x690a,
   entre_piege: 0x4dc7,
   declenche_piege: 0x2575,
+  mort_puis_fin_action: 0x10d2,
   chute_maconnerie: 0x2666,
   personnage_en_dx: 0x1287,
   portee_attaque: 0x0a3e,

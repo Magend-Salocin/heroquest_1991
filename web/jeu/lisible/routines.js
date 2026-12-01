@@ -23,6 +23,7 @@ import { Inventaire, numeroBit } from './inventaire.js';
 import { Fouilles } from './fouilles.js';
 import { LigneDeVue } from './ligne-de-vue.js';
 import { Monstres } from './monstres.js';
+import { Pieges } from './pieges.js';
 import { Fiche } from './donnees.js';
 
 // Adresse de retour réservée : le segment de code de QUEST s'arrête à 0x97C0.
@@ -398,6 +399,23 @@ export const ROUTINES_QUEST = {
     nom: 'tour_morcar', cout: 20, sortie: [], etapes: true,
     executer: ({ monstres }) => monstres.tourMorcar(),
   },
+
+  // ---- Pièges (pieges.js). Les trois sont atteintes par un saut ; un héros tué continue vers
+  // mort_puis_fin_action (mort_heros, puis fin_action).
+  0x2575: {
+    nom: 'declenche_piege', cout: 12, sortie: [], etapes: true, fin: [0x10d2],
+    executer: ({ pieges }) => pieges.declencherPiege(),
+  },
+  0x25bf: {
+    nom: 'piege_des', cout: 12, sortie: [], etapes: true, fin: [0x10d2],
+    // Entrée AL : le piège (2, 3 ou 4).
+    executer: ({ pieges }, m) => pieges.piegeDes(m.ax & 0xff),
+  },
+  0x26af: {
+    nom: 'trois_des_un_point', cout: 150, sortie: [], etapes: true, fin: [0x10d2],
+    // Entrée BX : la case de l'éboulis (grille des occupants), SI : la fiche du héros.
+    executer: ({ pieges }, m) => pieges.troisDesUnPoint(m.bx, m.si),
+  },
 };
 
 // Remplace, dans la table des routines générées, l'entrée de chaque routine réécrite.
@@ -459,5 +477,6 @@ export function creerJeu(machine) {
   jeu.fouilles = new Fouilles(jeu);
   jeu.ligneDeVue = new LigneDeVue(jeu);
   jeu.monstres = new Monstres(jeu);
+  jeu.pieges = new Pieges(jeu);
   return jeu;
 }

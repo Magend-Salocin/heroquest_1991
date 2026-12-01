@@ -36,6 +36,7 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 | 8 | [Portes secrètes et pièges](08-portes-secretes.md) | voisinage dans une grille, ordre de la pile, variables réutilisées |
 | 9 | [La ligne de vue](09-ligne-de-vue.md) | algorithme de Bresenham, une variable pour deux rôles |
 | 10 | [Le tour des monstres](10-monstres.md) | intelligence simple (glouton), drapeaux du processeur, boucle de tour |
+| 11 | [Les pièges](11-pieges.md) | code qui se modifie lui-même, effets de bord du hasard |
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 
