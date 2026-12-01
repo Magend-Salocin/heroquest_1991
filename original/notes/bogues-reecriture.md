@@ -62,3 +62,11 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | Routine | Constat | Note à revoir |
 | --- | --- | --- |
 | `ligne_de_vue` (0x1148), axe principal x | L'écart en x est rangé dans CL, qui sert aussi de compteur à `loop` : l'erreur cumulée est comparée aux cases restantes au lieu de l'écart en x. Le seuil baisse à chaque pas : le tracé change de rangée de plus en plus souvent et n'arrive pas sur la cible. De (13, 14) vers (9, 12), le jeu teste (12, 14), (11, 13), (10, 12) et finit en (9, 11), au lieu de (12, 14), (11, 13), (10, 13), (9, 12) ; de (10, 0) vers (0, 3), il finit en (0, 6). La vue est donc vérifiée le long d'une autre ligne que celle qui mène à la cible. Sur l'axe y, les deux sont dans des registres différents (CL et CH) : le tracé est juste. | 03-regles.md, « Ligne de vue » : « une ligne de type Bresenham » |
+
+## Monstres
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `case_libre` (0x248B) | Les personnages qui bloquent une case sont cherchés dans les fiches 0 à 3 seulement (`cmp ch, 4`) : Sir Ragnar (fiche 4) ne bloque jamais le chemin d'un monstre, qui peut passer sur sa case. | 03-regles.md, « Monstres » : « un autre héros ... le bloque » |
+| `tour_monstre` (0x2217) | Le personnage visé (DS:3FBC) reçoit le type du personnage (+0x19), puis sert de numéro de fiche dans `case_cible` : juste tant que les fiches sont rangées dans l'ordre des types, ce qui est toujours le cas. Le test `resultat_vise = 3` après `monstre_vise` n'est jamais vrai : `monstre_vise` ne rend que 0, 1 ou 2. | |
+| `monstre_vise` (0x22C3) | Le chemin n'est pas un L : il essaie un axe, se rabat sur l'autre quand le premier est aligné ou bloqué, puis revient au premier. La limite de longueur ne joue jamais (retenue de `pas_chemin`, déjà décrit dans 03-regles.md). | 03-regles.md : « Le chemin est en L » |

@@ -79,6 +79,35 @@ const semerObstacles = (cas) => {
     octetDS(cas, 0x586f + y * 26 + x, [0x4b, 0x54, 0x57, 0x5c, 2 + alea(30), 0x31, 0x33][alea(7)]);
   }
 };
+// Un monstre posé près du héros courant, dans sa zone quand c'est possible, réveillé le plus souvent ;
+// personnage visé (DS:3FBC) au hasard, obstacles semés. Rend l'adresse du monstre.
+const monstrePres = (cas) => {
+  if (alea(3) === 0) semerObstacles(cas);
+  const numero = 1 + alea(6);
+  const monstre = 0x4d4a + 10 * (numero - 1);
+  const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+  const [hx, hy] = heroCoord(cas);
+  const zone = lireOctetDS(cas, 0x546f + hy * 26 + hx) & 0x3f;
+  octetDS(cas, fiche + 3, zone);                                   // la fiche dans la zone de sa case
+  // Une case libre de la même zone, à 4 cases au plus (sinon une case quelconque autour).
+  const proches = [];
+  for (let y = Math.max(0, hy - 4); y <= Math.min(18, hy + 4); y++) {
+    for (let x = Math.max(0, hx - 4); x <= Math.min(25, hx + 4); x++) {
+      const index = y * 26 + x;
+      if ((x !== hx || y !== hy) && (lireOctetDS(cas, 0x546f + index) & 0x3f) === zone && lireOctetDS(cas, 0x586f + index) === 0) proches.push([x, y]);
+    }
+  }
+  const [x, y] = proches.length && alea(4) ? proches[alea(proches.length)] : autourDuHeros(cas);
+  octetDS(cas, monstre, 1);
+  octetDS(cas, monstre + 1, x); octetDS(cas, monstre + 2, y);
+  octetDS(cas, monstre + 3, alea(6) ? zone : lireOctetDS(cas, 0x546f + y * 26 + x) & 0x3f);
+  octetDS(cas, monstre + 6, [1, 1, 1, 3, 5, 0][alea(6)]);
+  octetDS(cas, 0x586f + y * 26 + x, numero);
+  octetDS(cas, 0x3fbc, alea(5));
+  if (alea(6) === 0) octetDS(cas, fiche + 0x18, lireOctetDS(cas, fiche + 0x18) | 1);   // voile de brume
+  else octetDS(cas, fiche + 0x18, lireOctetDS(cas, fiche + 0x18) & 0xfe);
+  return monstre;
+};
 // Pioche des trésors : les 25 cartes mélangées, puis FFh ; carte_tresor (DS:4655) sur le FFh.
 // Une fois sur quatre, des cartes sont déjà sorties du jeu ; celles qui sont toujours remises sous
 // la pioche (or, arbalète, monstres) restent : sans carte d'or, une pioche de monstres errants
@@ -177,6 +206,15 @@ const ENTREES = {
   },
   index_case: (cas) => { cas.etat.dx = (alea(19) << 8) | alea(26); },
   personnage_en_dx: (cas) => { cas.etat.dx = (alea(2) ? heroCoord(cas) : [alea(26), alea(19)]).reduce((x, y) => (y << 8) | x); },
+  // Monstres : un monstre réveillé (ou endormi, ou qui passe son tour) près du héros courant, dans
+  // sa zone, des obstacles autour ; le personnage visé tiré au hasard.
+  fiche_personnage: (cas) => { cas.etat.ax = alea(5); },
+  case_libre: (cas) => { const n = monstrePres(cas); cas.etat.di = n; cas.etat.dx = caseVisee(cas) >> 8 | (caseVisee(cas) & 0xff) << 8; },
+  case_cible: (cas) => { const n = monstrePres(cas); cas.etat.di = n; const [hx, hy] = heroCoord(cas); cas.etat.dx = alea(2) ? (hy << 8) | hx : (caseVisee(cas) & 0xff) << 8 | caseVisee(cas) >> 8; },
+  pas_chemin: (cas) => { octetDS(cas, 0x40ca, 0xa2 + 2 * alea(10)); octetDS(cas, 0x40cb, 0x40); cas.etat.ax = alea(0x10000); cas.etat.dx = alea(0x10000); },
+  monstre_vise: (cas) => { cas.etat.di = monstrePres(cas); cas.etat.si = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8); },
+  tour_monstre: (cas) => { cas.etat.di = monstrePres(cas); },
+  tour_morcar: (cas) => { monstrePres(cas); },
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {

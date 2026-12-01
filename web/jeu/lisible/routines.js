@@ -22,6 +22,7 @@ import { Tour } from './tour.js';
 import { Inventaire, numeroBit } from './inventaire.js';
 import { Fouilles } from './fouilles.js';
 import { LigneDeVue } from './ligne-de-vue.js';
+import { Monstres } from './monstres.js';
 import { Fiche } from './donnees.js';
 
 // Adresse de retour réservée : le segment de code de QUEST s'arrête à 0x97C0.
@@ -356,6 +357,47 @@ export const ROUTINES_QUEST = {
     nom: 'tir_ligne_libre', cout: 130, sortie: ['ax', 'bx', 'cx', 'dx', 'si', 'di'],
     executer({ ligneDeVue }) { ligneDeVue.tirLigneLibre(); },
   },
+
+  // ---- Monstres (monstres.js)
+  0x5d7f: {
+    nom: 'fiche_personnage', cout: 14, sortie: ['ax', 'si'],
+    // Entrée AL numéro du personnage. Sortie SI sa fiche, AX = 2 × AL sur un octet.
+    executer({ monstres }, m) { m.si = monstres.fichePersonnage(m.ax & 0xff); },
+  },
+  0x248b: {
+    nom: 'case_libre', cout: 90, sortie: ['ax', 'bx', 'cx', 'si'],
+    // Entrée DL x, DH y, DI monstre. Sortie AL : 0 libre, 1 personnage, 2 occupant, 3 autre zone.
+    executer({ monstres }, m) { monstres.caseLibre(m.dx & 0xff, m.dx >> 8, m.di); },
+  },
+  0x2478: {
+    nom: 'case_cible', cout: 100, sortie: ['ax', 'bx', 'cx', 'si'],
+    // Comme case_libre, avec AL = FFh sur la case du personnage visé.
+    executer({ monstres }, m) { monstres.caseCible(m.dx & 0xff, m.dx >> 8, m.di); },
+  },
+  0x245d: {
+    nom: 'pas_chemin', cout: 8, sortie: ['bx', 'cf'],
+    // Entrée AL, AH le pas, DX la case atteinte. Sortie CF : retenue de l'addition du pointeur.
+    executer({ monstres }, m) { m.cf = monstres.pasChemin(m.ax & 0xff, m.ax >> 8, m.dx & 0xff, m.dx >> 8) ? 1 : 0; },
+  },
+  0x22c3: {
+    nom: 'monstre_vise', cout: 40, sortie: [], etapes: true,
+    // Entrée SI fiche du personnage, DI monstre.
+    executer: ({ monstres }, m) => monstres.monstreVise(m.si, m.di),
+  },
+  // Atteinte par un saut depuis tour_monstre ou par un appel ; finit par un saut vers plateau_ciblage.
+  0x24ce: {
+    nom: 'monstre_avance', cout: 20, sortie: [], etapes: true,
+    executer: ({ monstres }, m) => monstres.avancerMonstre(m.di),
+  },
+  0x2217: {
+    nom: 'tour_monstre', cout: 20, sortie: [], etapes: true,
+    // Entrée DI : le monstre.
+    executer: ({ monstres }, m) => monstres.tourMonstre(m.di),
+  },
+  0x21c1: {
+    nom: 'tour_morcar', cout: 20, sortie: [], etapes: true,
+    executer: ({ monstres }) => monstres.tourMorcar(),
+  },
 };
 
 // Remplace, dans la table des routines générées, l'entrée de chaque routine réécrite.
@@ -416,5 +458,6 @@ export function creerJeu(machine) {
   jeu.inventaire = new Inventaire(jeu);
   jeu.fouilles = new Fouilles(jeu);
   jeu.ligneDeVue = new LigneDeVue(jeu);
+  jeu.monstres = new Monstres(jeu);
   return jeu;
 }
