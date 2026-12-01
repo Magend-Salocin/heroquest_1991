@@ -1,6 +1,6 @@
 # Roadmap
 
-État au 27 novembre 2026. Objectif : rejouer HeroQuest PC (Gremlin, 1991) dans un navigateur, à l'identique, à partir du code original. Chaque phase produit un livrable utilisable seul.
+État au 1er décembre 2026. Objectif : rejouer HeroQuest PC (Gremlin, 1991) dans un navigateur, à l'identique, à partir du code original. Chaque phase produit un livrable utilisable seul.
 
 ## Phase 0 : récupérer l'original (faite)
 
@@ -73,7 +73,7 @@ Reste :
 
 1. Comparer des écrans pixel à pixel avec des captures de DOSBox-X (le contrôle prévu), et rejouer une partie avec la même graine sur les deux.
 2. Son : fait en phase 4 (WAV de l'AdLib).
-3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). Fait : le mécanisme par étapes (routines qui attendent le joueur ou l'écran), le hasard, le combat, le déplacement, le tour d'un personnage, puis le 27 novembre 2026 la liste des objets et les règles de l'inventaire, la fouille du trésor, la fouille des portes secrètes et des pièges, la ligne de vue, puis le 1er décembre 2026 le tour des monstres (59 routines). Reste : l'écran de l'inventaire et les autres sous-systèmes, un par un (ordre : [plan de la phase 5](docs/PLAN-cours-vue-moderne.md#étape-5--réécrire-un-sous-système-puis-sa-leçon-à-répéter)). Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
+3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 59 routines sur 380 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
 
 ## Phase 4 : PHP et finition
 
@@ -92,13 +92,61 @@ But : se servir du jeu pour enseigner la programmation, et proposer une seconde 
 | 2 | Inspecteur (`?inspecteur=1`) | fait le 27 novembre 2026 |
 | 3 | Dossier `cours/` et leçon 1 (hasard et dés) | fait le 27 novembre 2026 |
 | 4 | Leçons du code déjà réécrit (routines par étapes, combat, déplacement, tour) | fait le 27 novembre 2026 (leçons 2 à 5) |
-| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : objets de l'inventaire (leçon 6) fouille du trésor (leçon 7), portes secrètes et pièges cherchés (leçon 8), ligne de vue (leçon 9) faits le 27 novembre 2026, monstres (leçon 10) le 1er décembre ; restent l'écran de l'inventaire, les événements de fouille, le déclenchement des pièges, puis les sous-systèmes suivants |
+| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 10 leçons, 59 routines ; détail dans « Suivi » ci-dessous |
 | 6 | Prompts des graphismes (`docs/prompts-interface.md`) | fait le 27 novembre 2026 ; planches à générer |
 | 7 | Script de découpe des planches | fait le 27 novembre 2026 (`outils/decouper-planches.py`, `outils/planches.json`) |
 | 8 | Vue moderne : plateau en lecture seule | fait le 27 novembre 2026 (`?vue=moderne`, formes simples en attendant les planches) |
 | 9 | Vue moderne : bascule et interface | fait le 27 novembre 2026 (bouton et F9, panneau des héros, dés, journal des messages ; reste un essai sur téléphone) |
 | 10 | Vue moderne : commandes | fait le 27 novembre 2026 (clic sur une case, actions, clic droit et appui long ; mémoire identique à un parcours joué sur l'écran d'origine) |
 | 11 | Vue moderne : graphismes définitifs | à faire |
+
+## Suivi
+
+Tableau de bord des chantiers en cours (phase 3, Reste 3, et phase 5). À mettre à jour à chaque commit d'étape.
+
+### Réécriture lisible de QUEST.EXE, par sous-système
+
+Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identique à la version générée). Liste des routines : [web/README.md](web/README.md#code-lisible).
+
+| Sous-système | Module | Réécrites | Reste dans ce sous-système | Leçon | Vérifié |
+| --- | --- | --- | --- | --- | --- |
+| Mécanisme par étapes | `routines.js`, `module.js` | (socle de la réécriture) | | [2](cours/02-routines-par-etapes.md) | 18 nov. |
+| Hasard et dés | `hasard.js` | 2 | | [1](cours/01-hasard-et-des.md) | 27 nov. |
+| Combat | `combat.js` | 9 | gros plan du combat (`animation_combat`, MEN) | [3](cours/03-combat.md) | 18 nov. |
+| Déplacement | `deplacement.js` | 14 | | [4](cours/04-deplacement.md) | 18 nov. |
+| Tour d'un personnage | `tour.js` | 5 | panneau d'icônes (`icones_actives`, `survol_icones`), mode attaque et désignation | [5](cours/05-tour.md) | 18 nov. |
+| Objets (inventaire) | `inventaire.js` | 6 | écran de l'inventaire (`inventaire_sorts`, `dessine_objets`, `barre_texte`), trousse à outils (`piege_case`), choix d'un sort et génie | [6](cours/06-objets.md) | 27 nov. |
+| Fouille du trésor | `fouilles.js` | 5 | les 30 événements scriptés de fouille (`evenements_fouille`) | [7](cours/07-fouilles.md) | 27 nov. |
+| Portes secrètes et pièges cherchés | `fouilles.js` | 4 | déclenchement des pièges (`piege_des`, `trois_des_un_point`, code automodifié en 0x26C9) | [8](cours/08-portes-secretes.md) | 27 nov. |
+| Ligne de vue | `ligne-de-vue.js` | 6 | cases alignées (`vue_alignee`, `vue_haut`, `vue_bas`…) | [9](cours/09-ligne-de-vue.md) | 27 nov. |
+| Monstres | `monstres.js` | 8 | pas de la brume (`circuit_brume`, `brume_de_mort`), morts des monstres spéciaux (`retire_monstre`, primes) | [10](cours/10-monstres.md) | 1er déc. |
+| Sorts | | 0 | `action_sort`, `effets_sorts` (12 sorts), choix des sorts au départ | | |
+| Événements de quête | | 0 | `evenements_quete`, `evenements_tour`, événements de zone et révélation (`revele_zone`) | | |
+| Fin de quête | | 0 | `fin_quete`, `quete_continue`, `mort_heros`, récompenses, `tous_elimines` | | |
+| Écrans | | 0 | menu titre, héros, armurerie, choix de la quête, briefing, carte, boîtes de message, sauvegarde | | |
+| Affichage du plateau | | 0 | vue de la zone, sols, murs, portes, sprites, carte (`dessine_carte`) | | |
+| Socle | | 0 | vidéo VGA, palette et fondus, texte, souris, clavier, minuterie, fichiers, son | | |
+| **Total** | | **59 / 380** | | **10 leçons** | |
+
+Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lancement du 27 novembre 2026 s'est arrêté sur 4 écarts sans laisser de sortie ; relancé routine par routine le 1er décembre, résultat à reporter ici.
+
+### Vue moderne et graphismes
+
+| Élément | État |
+| --- | --- |
+| Rendu du plateau, bascule, panneau, commandes | fait, en formes simples (étapes 8 à 10) |
+| Planches générées (`graphismes/planches/`) | 0 / 11 ([prompts](docs/prompts-interface.md)) |
+| Découpe et atlas (`web/vue/images/atlas.png`) | script prêt, en attente des planches |
+| Graphismes branchés dans la vue (étape 11) | à faire |
+| Essai sur téléphone (vue moderne, paysage) | à faire |
+
+### Prochaines actions, dans l'ordre
+
+1. Relever les 4 écarts du contrôle d'ensemble et les corriger dans le code lisible.
+2. Réécriture : déclenchement des pièges, puis cases alignées (petits sous-systèmes qui complètent les leçons 8 et 9).
+3. Réécriture : sorts, puis événements de quête, puis fin de quête, chacun avec sa leçon.
+4. Générer les planches des graphismes, les découper, puis l'étape 11.
+5. Phase 3, Reste 1 : comparer des écrans avec DOSBox-X.
 
 ## Décisions à prendre
 
