@@ -24,6 +24,7 @@ import { Fouilles } from './fouilles.js';
 import { LigneDeVue } from './ligne-de-vue.js';
 import { Monstres } from './monstres.js';
 import { Pieges } from './pieges.js';
+import { Sorts } from './sorts.js';
 import { Fiche } from './donnees.js';
 
 // Adresse de retour réservée : le segment de code de QUEST s'arrête à 0x97C0.
@@ -425,6 +426,24 @@ export const ROUTINES_QUEST = {
     // Entrée AL : le piège (2, 3 ou 4).
     executer: ({ pieges }, m) => pieges.piegeDes(m.ax & 0xff),
   },
+  // ---- Effets des sorts (sorts.js). Atteints par jmp [effet_sort_choisi] (AL héros visé ou 5,
+  // SI cible) ; finissent par un saut vers sort_message, mort_puis_fin_action ou sort_genie_revele.
+  // Pas de champ fin : ces adresses sont à l'intérieur d'autres routines, que le code généré
+  // atteint sans repasser par la table ; la comparaison va jusqu'au retour, après fin_action.
+  ...[
+    [0x101c, 'sort_brume', 'sortBrume'], [0x0f06, 'sort_guerison', 'sortGuerison'], [0x0fe1, 'sort_sommeil', 'sortSommeil'],
+    [0x0f45, 'sort_tempete', 'sortTempete'], [0x0f27, 'sort_vent', 'sortVent'], [0x1026, 'sort_genie', 'sortGenie'],
+    [0x0f31, 'sort_courage', 'sortCourage'], [0x0f76, 'sort_boule_feu', 'sortBouleFeu'], [0x0fbc, 'sort_feu_colere', 'sortFeuColere'],
+    [0x10b3, 'sort_traverse_roche', 'sortTraverseRoche'], [0x0f3b, 'sort_peau_pierre', 'sortPeauPierre'],
+  ].reduce((table, [adresse, nom, methode]) => Object.assign(table, {
+    [adresse]: {
+      nom, cout: 15, sortie: ['bx'], etapes: true,
+      executer: ({ sorts }, m) => {
+        const effet = sorts[methode](m.si);
+        return effet && typeof effet.next === 'function' ? effet : (function* () { return effet; }());
+      },
+    },
+  }), {}),
   0x26af: {
     nom: 'trois_des_un_point', cout: 150, sortie: [], etapes: true, fin: [0x10d2],
     // Entrée BX : la case de l'éboulis (grille des occupants), SI : la fiche du héros.
@@ -492,5 +511,6 @@ export function creerJeu(machine) {
   jeu.ligneDeVue = new LigneDeVue(jeu);
   jeu.monstres = new Monstres(jeu);
   jeu.pieges = new Pieges(jeu);
+  jeu.sorts = new Sorts(jeu);
   return jeu;
 }

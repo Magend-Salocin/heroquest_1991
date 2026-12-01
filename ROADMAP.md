@@ -73,7 +73,7 @@ Reste :
 
 1. Comparer des écrans pixel à pixel avec des captures de DOSBox-X (le contrôle prévu), et rejouer une partie avec la même graine sur les deux.
 2. Son : fait en phase 4 (WAV de l'AdLib).
-3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 65 routines sur 381 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
+3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 76 routines sur 381 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
 
 ## Phase 4 : PHP et finition
 
@@ -92,7 +92,7 @@ But : se servir du jeu pour enseigner la programmation, et proposer une seconde 
 | 2 | Inspecteur (`?inspecteur=1`) | fait le 27 novembre 2026 |
 | 3 | Dossier `cours/` et leçon 1 (hasard et dés) | fait le 27 novembre 2026 |
 | 4 | Leçons du code déjà réécrit (routines par étapes, combat, déplacement, tour) | fait le 27 novembre 2026 (leçons 2 à 5) |
-| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 11 leçons, 65 routines ; détail dans « Suivi » ci-dessous |
+| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 12 leçons, 76 routines ; détail dans « Suivi » ci-dessous |
 | 6 | Prompts des graphismes (`docs/prompts-interface.md`) | fait le 27 novembre 2026 ; planches à générer |
 | 7 | Script de découpe des planches | fait le 27 novembre 2026 (`outils/decouper-planches.py`, `outils/planches.json`) |
 | 8 | Vue moderne : plateau en lecture seule | fait le 27 novembre 2026 (`?vue=moderne`, formes simples en attendant les planches) |
@@ -121,13 +121,13 @@ Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identiq
 | Pièges déclenchés | `pieges.js` | 3 | | [11](cours/11-pieges.md) | 1er déc. |
 | Ligne de vue et cases alignées | `ligne-de-vue.js` | 9 | | [9](cours/09-ligne-de-vue.md) | 1er déc. |
 | Monstres | `monstres.js` | 8 | pas de la brume (`circuit_brume`, `brume_de_mort`), morts des monstres spéciaux (`retire_monstre`, primes) | [10](cours/10-monstres.md) | 1er déc. |
-| Sorts | | 0 | `action_sort`, `effets_sorts` (12 sorts), choix des sorts au départ | | |
+| Sorts | `sorts.js` | 11 | lancement (`action_sort`, `lance_sort` : cible, vue), génie qui révèle la pièce, choix des sorts au départ | [12](cours/12-sorts.md) | 1er déc. |
 | Événements de quête | | 0 | `evenements_quete`, `evenements_tour`, événements de zone et révélation (`revele_zone`) | | |
 | Fin de quête | | 0 | `fin_quete`, `quete_continue`, `mort_heros`, récompenses, `tous_elimines` | | |
 | Écrans | | 0 | menu titre, héros, armurerie, choix de la quête, briefing, carte, boîtes de message, sauvegarde | | |
 | Affichage du plateau | | 0 | vue de la zone, sols, murs, portes, sprites, carte (`dessine_carte`) | | |
 | Socle | | 0 | vidéo VGA, palette et fondus, texte, souris, clavier, minuterie, fichiers, son | | |
-| **Total** | | **65 / 381** | | **11 leçons** | |
+| **Total** | | **76 / 381** | | **12 leçons** | |
 
 Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lancement du 27 novembre 2026 s'est arrêté sur 4 écarts sans laisser de sortie ; relancé routine par routine le 1er décembre, résultat à reporter ici.
 
@@ -144,7 +144,7 @@ Contrôle d'ensemble (`node lisible.mjs 100` sur toutes les routines) : le lance
 ### Prochaines actions, dans l'ordre
 
 1. Relever les 4 écarts du contrôle d'ensemble et les corriger dans le code lisible.
-2. Réécriture : sorts, puis événements de quête, puis fin de quête, chacun avec sa leçon.
+2. Réécriture : événements de quête, puis fin de quête, chacun avec sa leçon ; lancement des sorts.
 3. Générer les planches des graphismes, les découper, puis l'étape 11.
 4. Phase 3, Reste 1 : comparer des écrans avec DOSBox-X.
 

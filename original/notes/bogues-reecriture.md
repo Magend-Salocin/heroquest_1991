@@ -78,3 +78,10 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | `trois_des_un_point` (0x26AF) | Trois dés de combat sont lancés (`compte_cranes`, DH = 3), mais le résultat n'est pas lu : le héros sous le rocher perd toujours 1 point de corps. Les dés font seulement avancer le hasard. | 03-regles.md, « Pièges » |
 | `trois_des_un_point` | L'adresse de l'éboulis est écrite dans le code (opérande de `mov bx` en 0x26C9) et l'éboulis n'est posé que si le héros meurt. S'il survit, le rocher « bouche le passage » sans qu'aucun éboulis n'apparaisse. | 03-regles.md : « un éboulis est posé en (25, 7) » |
 | `piege_des`, rocher des quêtes 5 et 12 | `case_libre` saute le personnage visé, ici le héros qui a déclenché le piège : seul un autre héros peut être blessé par le rocher. | |
+
+## Sorts
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `sort_guerison` (0x0F06) | La guérison du corps (sort 12) peut viser un monstre (`proprietes_sorts` = 3). SI est alors l'enregistrement du monstre : ses drapeaux (+6) gagnent 4, plafonnés par l'octet lu en DS:4394 + 5, après la table des points de départ. | 03-regles.md, « Sorts » |
+| `sort_feu_colere` (0x0FBC), `sort_boule_feu` | Un héros qui résiste au feu (bouclier blanc) reçoit le message 0x78 de la boule de feu, même pour le feu de colère. Le feu de colère tue un héros à 1 point ; à 0, le compteur passe à 255. | |

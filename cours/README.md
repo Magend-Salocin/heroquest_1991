@@ -37,6 +37,7 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 | 9 | [La ligne de vue](09-ligne-de-vue.md) | algorithme de Bresenham, une variable pour deux rôles |
 | 10 | [Le tour des monstres](10-monstres.md) | intelligence simple (glouton), drapeaux du processeur, boucle de tour |
 | 11 | [Les pièges](11-pieges.md) | code qui se modifie lui-même, effets de bord du hasard |
+| 12 | [Les sorts](12-sorts.md) | table de routines (pointeurs de fonctions), sortie commune, mêmes données pour deux types |
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 

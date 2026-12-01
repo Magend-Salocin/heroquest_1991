@@ -108,6 +108,21 @@ const monstrePres = (cas) => {
   else octetDS(cas, fiche + 0x18, lireOctetDS(cas, fiche + 0x18) & 0xfe);
   return monstre;
 };
+// Effet d'un sort : cible héros (0 à 4, sa fiche dans SI) ou monstre (5, la cible DS:3FD4),
+// parfois 6 (génie sans cible) ; points de corps de 0 à 4 ; lanceur enchanteur ou non, a bougé ou non.
+const preparerSort = (cas) => {
+  const vise = alea(8) === 0 ? 6 : alea(6);
+  octetDS(cas, 0x3fca, vise);
+  cas.etat.ax = vise;
+  const cible = lireOctetDS(cas, 0x3fd4) | (lireOctetDS(cas, 0x3fd5) << 8);
+  const fiche = 0x4663 + 26 * (vise < 5 ? vise : 0);
+  cas.etat.si = vise === 5 ? cible : fiche;
+  octetDS(cas, fiche, 1);
+  octetDS(cas, fiche + 6, alea(5));
+  octetDS(cas, 0x3fa7, alea(4));
+  octetDS(cas, 0x3f9b, alea(4));
+  cas.etat.di = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+};
 const preparerPiege = (cas, piege) => {
   octetDS(cas, 0x3fc2, piege);
   const sprite = lireOctetDS(cas, 0x4639) | (lireOctetDS(cas, 0x463a) << 8);
@@ -254,6 +269,8 @@ const ENTREES = {
   },
   marque_case_ligne: (cas) => { const x = alea(26); const y = alea(19); cas.etat.bx = 0x546f + y * 26 + x; cas.etat.cx = (y << 8) | x; },
   reveille_monstre_case: (cas) => { semerObstacles(cas); cas.etat.bx = 0x566f + alea(494); },
+  ...Object.fromEntries(['sort_brume', 'sort_guerison', 'sort_sommeil', 'sort_tempete', 'sort_vent', 'sort_genie', 'sort_courage',
+    'sort_boule_feu', 'sort_feu_colere', 'sort_traverse_roche', 'sort_peau_pierre'].map((nom) => [nom, preparerSort])),
   tire_carte: (cas) => melangerPioche(cas),
   remet_carte: (cas) => { melangerPioche(cas); cas.etat.ax = alea(25); },
   monstre_actif_case: (cas) => {
