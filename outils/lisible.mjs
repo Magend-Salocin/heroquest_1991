@@ -307,6 +307,25 @@ const ENTREES = {
     octetDS(cas, 0x46cb, alea(2));
   },
   evenements_quete: (cas) => preparerEvenements(cas, [1, 6, 9, 0x0f, 0x10, 0, 3]),
+  pose_bit_heros: (cas) => { octetDS(cas, 0x3fca, alea(6)); cas.etat.bx = 0x3fc5 + alea(2); },
+  heros_absent: (cas) => { octetDS(cas, 0x3fca, alea(6)); },
+  heros_hors_quete: (cas) => { octetDS(cas, 0x3fca, alea(6)); },
+  mort_heros: (cas) => {
+    octetDS(cas, 0x3fca, alea(5)); octetDS(cas, 0x3fa7, alea(5));
+    octetDS(cas, 0x3fc6, alea(2) ? 0x07 : alea(16)); octetDS(cas, 0x3f92, alea(2) ? 1 : alea(20));
+    cas.etat.si = 0x4663 + 26 * alea(5);
+  },
+  // Fin de quête : le héros courant sur l'escalier (ou non), sprite au repos, quêtes 0 à 17.
+  fin_quete: (cas) => {
+    const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+    const sprite = lireOctetDS(cas, 0x4639) | (lireOctetDS(cas, 0x463a) << 8);
+    octetDS(cas, sprite, alea(5) ? 1 : 2);
+    const caseMurs = lireOctetDS(cas, fiche + 4) | (lireOctetDS(cas, fiche + 5) << 8);
+    octetDS(cas, caseMurs + 0x200, alea(4) ? 0x38 + alea(4) : alea(0x40));
+    octetDS(cas, 0x3f92, alea(17));
+    octetDS(cas, 0x3fa7, (fiche - 0x4663) / 26);
+    octetDS(cas, 0x3fbd, alea(2));
+  },
   evenements_tour: (cas) => preparerEvenements(cas, [5, 0x0b, 0, 2]),
   evenements_et_piege: (cas) => { preparerEvenements(cas, [5, 0x0b, 0]); preparerPiege(cas, alea(3)); },
   ...Object.fromEntries(['evt_coffre_desarme_2', 'fouille_vide', 'evt_coffre_potion_50', 'evt_armoire', 'evt_coffre_100',

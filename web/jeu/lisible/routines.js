@@ -464,6 +464,32 @@ export const ROUTINES_QUEST = {
     // Sortie AL, et les drapeaux de la dernière comparaison (un appelant teste ZF).
     executer({ evenements }) { evenements.queteContinue(); },
   },
+  0x26eb: {
+    nom: 'pose_bit_heros', cout: 12, sortie: ['ax', 'cx'],
+    // Entrée BX : l'octet où poser le bit du héros heros_courant.
+    executer({ evenements }, m) { evenements.poserBitHeros(m.bx); },
+  },
+  0x26e8: {
+    nom: 'heros_absent', cout: 14, sortie: ['ax', 'bx', 'cx'],
+    executer({ evenements }) { evenements.poserBitHeros(0x3fc5); },
+  },
+  0x26e2: {
+    nom: 'heros_hors_quete', cout: 28, sortie: ['ax', 'bx', 'cx'],
+    executer({ evenements }) { evenements.herosHorsQuete(); },
+  },
+  0x10d8: {
+    nom: 'mort_heros', cout: 30, sortie: [], etapes: true,
+    // Entrée SI : la fiche du héros. Finit par un saut vers pause_250.
+    executer: ({ evenements }, m) => evenements.mortHeros(m.si),
+  },
+  0x1124: {
+    nom: 'pause_250', cout: 2, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.pause250(),
+  },
+  0x184e: {
+    nom: 'fin_quete', cout: 20, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finQuete(),
+  },
   0x0480: {
     nom: 'evenements_quete', cout: 15, sortie: [], etapes: true,
     executer: ({ evenements }) => evenements.evenementsQuete(),
