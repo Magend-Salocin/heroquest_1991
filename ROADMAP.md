@@ -73,7 +73,7 @@ Reste :
 
 1. Comparer des écrans pixel à pixel avec des captures de DOSBox-X (le contrôle prévu), et rejouer une partie avec la même graine sur les deux.
 2. Son : fait en phase 4 (WAV de l'AdLib).
-3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 111 routines sur 381 au 1er décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
+3. Réécrire tout le code à la main, lisible (classes et méthodes), pour le manuel technique : commencé le 18 novembre 2026 dans `web/jeu/lisible/` ([méthode](web/README.md#code-lisible)). 129 routines sur 381 au 8 décembre 2026 ; avancement par sous-système dans « Suivi » ci-dessous. Bogues de l'original relevés en route : [bogues-reecriture.md](original/notes/bogues-reecriture.md).
 
 ## Phase 4 : PHP et finition
 
@@ -92,7 +92,7 @@ But : se servir du jeu pour enseigner la programmation, et proposer une seconde 
 | 2 | Inspecteur (`?inspecteur=1`) | fait le 27 novembre 2026 |
 | 3 | Dossier `cours/` et leçon 1 (hasard et dés) | fait le 27 novembre 2026 |
 | 4 | Leçons du code déjà réécrit (routines par étapes, combat, déplacement, tour) | fait le 27 novembre 2026 (leçons 2 à 5) |
-| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 13 leçons, 111 routines ; détail dans « Suivi » ci-dessous |
+| 5 | Réécrire un sous-système, puis sa leçon (à répéter) | en cours : 14 leçons, 129 routines ; détail dans « Suivi » ci-dessous |
 | 6 | Prompts des graphismes (`docs/prompts-interface.md`) | fait le 27 novembre 2026 ; planches à générer |
 | 7 | Script de découpe des planches | fait le 27 novembre 2026 (`outils/decouper-planches.py`, `outils/planches.json`) |
 | 8 | Vue moderne : plateau en lecture seule | fait le 27 novembre 2026 (`?vue=moderne`, formes simples en attendant les planches) |
@@ -122,13 +122,13 @@ Une routine n'est comptée que vérifiée par `node outils/lisible.mjs` (identiq
 | Ligne de vue et cases alignées | `ligne-de-vue.js` | 9 | | [9](cours/09-ligne-de-vue.md) | 1er déc. |
 | Monstres | `monstres.js` | 8 | pas de la brume (`circuit_brume`, `brume_de_mort`), morts des monstres spéciaux (`retire_monstre`, primes) | [10](cours/10-monstres.md) | 1er déc. |
 | Sorts | `sorts.js` | 11 | lancement (`action_sort`, `lance_sort` : cible, vue), génie qui révèle la pièce, choix des sorts au départ | [12](cours/12-sorts.md) | 1er déc. |
-| Événements de quête | `evenements.js` | 4 | révélation d'une zone (`revele_zone`) | [13](cours/13-evenements.md) | 1er déc. |
+| Événements de quête | `evenements.js` | 6 | | [13](cours/13-evenements.md) | 8 déc. |
 | Événements scriptés de fouille | `evenements-fouille.js` | 31 | | [7](cours/07-fouilles.md) | 1er déc. |
-| Fin de quête | `evenements.js` | (`quete_continue`) | `fin_quete`, `mort_heros`, récompenses, `tous_elimines` | | |
+| Fin de quête | `evenements.js` | 16 | | [14](cours/14-fin-de-quete.md) | 8 déc. |
 | Écrans | | 0 | menu titre, héros, armurerie, choix de la quête, briefing, carte, boîtes de message, sauvegarde | | |
 | Affichage du plateau | | 0 | vue de la zone, sols, murs, portes, sprites, carte (`dessine_carte`) | | |
 | Socle | | 0 | vidéo VGA, palette et fondus, texte, souris, clavier, minuterie, fichiers, son | | |
-| **Total** | | **111 / 381** | | **13 leçons** | |
+| **Total** | | **129 / 381** | | **14 leçons** | |
 
 Contrôle d'ensemble (`node lisible.mjs 100` sur chaque routine) : 1er décembre 2026, 80 routines sur 80 identiques. En route : un cas de `tour_personnage` tournait sans fin dans la version générée (temps arrêté, `lisible.mjs` l'arrête maintenant, « bloqué ») ; `quete_continue` rend les drapeaux de sa dernière comparaison (8 routines divergeaient sans).
 
@@ -144,7 +144,7 @@ Contrôle d'ensemble (`node lisible.mjs 100` sur chaque routine) : 1er décembre
 
 ### Prochaines actions, dans l'ordre
 
-1. Réécriture : la fin de quête et la révélation des zones ; lancement des sorts.
+1. Réécriture : lancement des sorts (`action_sort`, `lance_sort`), puis les restes des sous-systèmes déjà commencés (brume et morts des monstres spéciaux, panneau d'icônes, écran de l'inventaire).
 2. Relancer le contrôle d'ensemble après chaque sous-système.
 3. Générer les planches des graphismes, les découper, puis l'étape 11.
 4. Phase 3, Reste 1 : comparer des écrans avec DOSBox-X.

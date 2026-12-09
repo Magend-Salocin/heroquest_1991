@@ -97,7 +97,7 @@ Déplacements propres à certaines quêtes :
 
 ## Événements de quête
 
-La première fois qu'une zone est révélée (`revele_zone`, 0x1514 ; table DS:53C3, 4 octets par zone, le 4e passe à FFh), certaines quêtes posent un drapeau. `evenements_quete` (0x0480) et `evenements_tour` (0x06D6), appelées à chaque passage de la boucle du tour, en tirent un message ou un effet.
+La première fois qu'une zone est révélée (`revele_zone`, 0x1514 ; table DS:53C3, 4 octets par zone, le 4e passe à FFh), certaines quêtes posent un drapeau. Dans les 6e, 7e, 10e et 12e quêtes, la zone de l'événement n'est pas marquée révélée : elle reste « nouvelle » et le drapeau est reposé à chaque révélation (la 6e en dépend : un autre héros peut encore reprendre son équipement). `evenements_quete` (0x0480) et `evenements_tour` (0x06D6), appelées à chaque passage de la boucle du tour, en tirent un message ou un effet.
 
 | Quête du jeu (code) | Zone | Effet |
 | --- | --- | --- |
@@ -375,7 +375,7 @@ La trousse à outils et la fouille des pièges retirent ces codes ([objets](#obj
 
 ## Fin de quête
 
-Un héros sort de la quête quand il est sur l'escalier (codes 0x38 à 0x3B de `grille_occupants`) et que le premier octet de son état de tour (DS:4639) vaut 1 (à préciser). C'est `fin_quete` (0x184E), appelée à chaque passage de la boucle du tour :
+Un héros sort de la quête quand il est sur l'escalier (codes 0x38 à 0x3B de `grille_occupants`) et que son sprite (`sprite_courant`, DS:4639) est au repos (premier octet à 1 : le pas est fini). C'est `fin_quete` (0x184E), appelée à chaque passage de la boucle du tour :
 
 1. Son bit est posé dans `etat_quete`, il quitte `heros_en_jeu` (FFh) et sa fiche est désactivée (+0 = 0). Exception : dans la 4e quête, ces trois points sont faits par la routine de la quête.
 2. « VOUS AVEZ ECHAPPE INDEMNE A LA QUETE », puis la routine de la quête (`fins_quetes`, DS:44A9, quêtes du code 0 à 14 ; les quêtes de l'extension n'en ont pas).
@@ -384,7 +384,7 @@ Un héros sort de la quête quand il est sur l'escalier (codes 0x38 à 0x3B de `
 | --- | --- | --- |
 | 1 LE LABYRINTHE | `fin_labyrinthe` | le premier sorti reçoit 100 pièces d'or |
 | 2 SAUVETAGE DE SIR RAGNARD | `fin_ragnar` | quand Sir Ragnar sort : « L'EMPEREUR OFFRE 100 PIECES D'OR AU SAUVEUR », mais le héros qui l'a trouvé (`evenement_a`) reçoit 200 pièces |
-| 4 L'OR DU PRINCE MAGNUS | `fin_or_prince` | avec le coffre (+0x0F bit 0x40) : « GARDER LE COFFRE » ou « RENDEZ-LE AU PRINCE » (récompense de 200 annoncée, 50 pièces retirées de l'or). Puis, s'il reste des coffres : « ABANDONNEZ LA QUETE » ou « ALLEZ CHERCHER PLUS D'OR » (le héros revient en (3, 11) ou sur une case voisine libre) |
+| 4 L'OR DU PRINCE MAGNUS | `fin_or_prince` | avec le coffre (+0x0F bit 0x40) : « GARDER LE COFFRE » ou « RENDEZ-LE AU PRINCE » (récompense de 200 annoncée, 50 pièces retirées de l'or). Puis, s'il reste des coffres : « ABANDONNEZ LA QUETE » ou « ALLEZ CHERCHER PLUS D'OR » (le héros repart de (3, 11), sinon de (4, 11) ou de (3, 12) ; seule la colonne est testée, voir [bogues-reecriture.md](bogues-reecriture.md#fin-de-quête)), et il continue son tour |
 | 7 LE CHASSEUR DE PIERRES | `fin_karlen` | 100 pièces si Karlen a été trouvé (`evenement_b` posé) |
 | 8 LE MAGE DU FEU | `fin_balur` | 150 pièces au héros qui a tué Balur ; sinon « BALUR EST TOUJOURS VIVANT » |
 | 9 COURSE CONTRE LA MONTRE | `fin_course` | retire l'objet de quête (+0x0F bit 0x40) |

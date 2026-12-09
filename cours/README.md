@@ -39,6 +39,7 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 | 11 | [Les pièges](11-pieges.md) | code qui se modifie lui-même, effets de bord du hasard |
 | 12 | [Les sorts](12-sorts.md) | table de routines (pointeurs de fonctions), sortie commune, mêmes données pour deux types |
 | 13 | [Les événements de quête](13-evenements.md) | drapeaux d'événements, valeur de retour et indicateurs du processeur |
+| 14 | [La fin d'une quête](14-fin-de-quete.md) | table de fonctions indexée, fin commune (appel terminal), test incomplet |
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 

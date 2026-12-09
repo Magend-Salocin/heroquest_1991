@@ -53,6 +53,24 @@ const semerPortesEtPieges = (cas) => {
     if (lireOctetDS(cas, 0x546f + index) & 0x3f) octetDS(cas, 0x586f + index, [0x32, 0x34, 0x36][alea(3)]);
   }
 };
+// Sortie d'un héros par l'escalier : héros qui joue (sa fiche courante), drapeaux des primes, objets
+// de quête portés, héros déjà sortis, coffres ramassés (4e quête), autres héros en colonne 3 ou 4,
+// quête finie ou non ; le curseur sur le premier ou le second bouton des questions.
+const preparerFinQuete = (cas) => {
+  const joueur = alea(5);
+  const fiche = 0x4663 + 26 * joueur;
+  octetDS(cas, 0x3fa7, joueur);
+  octetDS(cas, 0x4637, fiche & 0xff); octetDS(cas, 0x4638, fiche >> 8);
+  octetDS(cas, 0x3fbf, alea(4));
+  octetDS(cas, 0x3fc0, [0xff, joueur, alea(4)][alea(3)]);
+  octetDS(cas, 0x3fbd, alea(3));
+  octetDS(cas, 0x3fbe, alea(2) ? 3 : alea(3));
+  octetDS(cas, fiche + 0x0f, alea(4) ? [0x20, 0x40, 0x60, 0][alea(4)] : alea(256));
+  octetDS(cas, 0x3fc6, alea(2) ? 0x0f : alea(16));
+  for (let n = 0; n < 4; n++) if (alea(2)) octetDS(cas, 0x4663 + 26 * n + 1, 3 + alea(2));
+  cas.etat.si = [0xdc, 0xce, 0x92][alea(3)];
+  cas.souris = alea(2) ? { x: 60, y: 92 } : { x: 60, y: 100 };
+};
 // Ligne de vue : position du héros courant, cases autour, case visée, obstacles.
 const heroCoord = (cas) => {
   const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
@@ -307,6 +325,27 @@ const ENTREES = {
     octetDS(cas, 0x46cb, alea(2));
   },
   evenements_quete: (cas) => preparerEvenements(cas, [1, 6, 9, 0x0f, 0x10, 0, 3]),
+  // Révélation d'une zone : quêtes à événement le plus souvent, leur zone une fois sur deux, zone
+  // pas encore révélée, drapeaux des événements aux valeurs testées ; BP = 1 une fois sur quatre.
+  revele_zone: (cas) => {
+    const [quete, zoneEvenement] = [[1, 0x16], [5, 0x1d], [6, 0x19], [9, 0x18], [0x0b, 0x1f], [0x0f, 0x1f], [alea(17), 0]][alea(7)];
+    const zone = alea(2) && zoneEvenement ? zoneEvenement : alea(43);
+    octetDS(cas, 0x3f92, quete);
+    octetDS(cas, 0x53c3 + 4 * zone + 3, alea(4) ? 0 : 0xff);
+    octetDS(cas, 0x3fbf, [0, 1, 0x81][alea(3)]);
+    octetDS(cas, 0x3fc0, [0, 1, 2, 0xff][alea(4)]);
+    octetDS(cas, 0x3fa7, alea(5));
+    cas.etat.ax = (cas.etat.ax & 0xff00) | zone;
+    cas.etat.bp = alea(4) ? 0 : 1;
+  },
+  ...Object.fromEntries(['fin_labyrinthe', 'fin_karlen', 'fin_ragnar', 'fin_or_faux', 'fin_or_prince', 'fin_course', 'fin_balur',
+    'apres_sortie', 'message_puis_sortie'].map((nom) => [nom, preparerFinQuete])),
+  case_prise_heros: (cas) => {
+    for (let n = 0; n < 4; n++) octetDS(cas, 0x4663 + 26 * n + 1, alea(2) ? 3 + alea(2) : alea(26));
+    cas.etat.di = 0x4663 + 26 * alea(5);
+    cas.etat.ax = (cas.etat.ax & 0xff00) | (alea(2) ? 3 + alea(2) : alea(26));
+  },
+  adresse_case: (cas) => { cas.etat.cx = (alea(19) << 8) | alea(26); },
   pose_bit_heros: (cas) => { octetDS(cas, 0x3fca, alea(6)); cas.etat.bx = 0x3fc5 + alea(2); },
   heros_absent: (cas) => { octetDS(cas, 0x3fca, alea(6)); },
   heros_hors_quete: (cas) => { octetDS(cas, 0x3fca, alea(6)); },

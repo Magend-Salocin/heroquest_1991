@@ -87,10 +87,20 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | `sort_guerison` (0x0F06) | La guérison du corps (sort 12) peut viser un monstre (`proprietes_sorts` = 3). SI est alors l'enregistrement du monstre : ses drapeaux (+6) gagnent 4, plafonnés par l'octet lu en DS:4394 + 5, après la table des points de départ. | 03-regles.md, « Sorts » |
 | `sort_feu_colere` (0x0FBC), `sort_boule_feu` | Un héros qui résiste au feu (bouclier blanc) reçoit le message 0x78 de la boule de feu, même pour le feu de colère. Le feu de colère tue un héros à 1 point ; à 0, le compteur passe à 255. | |
 
+## Événements de quête
+
+| Routine | Constat | Note à revoir |
+| --- | --- | --- |
+| `revele_zone` (0x1514) | Dans les quêtes 6, 7, 10 et 12 du jeu, la zone de l'événement n'est pas marquée révélée (le 4e octet de `zones_revelees` reste à 0) : chaque nouvelle entrée la traite comme une première révélation. Les drapeaux des quêtes 7, 10 et 12 sont gardés par un autre test ; dans la 6e, `evenement_b` repasse à 1 à chaque entrée, et un autre héros peut reprendre son équipement (ce que `evenements_tour` semblait réserver au premier). | |
+| `revele_zone`, 2e quête | L'alarme inverse (`xor`) le bit « pas encore vu » des 32 monstres au lieu de l'effacer : les monstres déjà vus redeviennent cachés et ne jouent plus jusqu'à ce que leur zone soit revue ; les enregistrements vides reçoivent le bit. | |
+
 ## Fin de quête
 
 | Routine | Constat | Note à revoir |
 | --- | --- | --- |
+| `case_prise_heros` (0x19C2) | `stc` suit la comparaison de y sans la tester : une case est « prise » dès qu'une autre fiche de héros, vide ou non, est dans la même colonne. Dans la 4e quête, le héros qui retourne chercher l'or repart de (3, 11) si personne n'est en colonne 3, sinon de (4, 11) si personne n'est en colonne 4, sinon de (3, 12), même occupée ; (2, 12) n'est jamais choisie. | 03-regles.md, « Fin de quête » |
+| `fin_or_prince` (0x192A) | Rendre le coffre au prince annonce « SA RECOMPENSE EST DE 200 PIECES » et retire 50 pièces de l'or du héros. | 03-regles.md le dit déjà |
+| `fin_ragnar` (0x18F1) | Le message annonce 100 pièces, le héros qui a trouvé Sir Ragnar en reçoit 200. | 03-regles.md le dit déjà |
 | `quete_continue` (0x06B4) | Rend AL, mais l'appelant de 0x1119 (fin d'une attaque ou d'un sort) teste ZF, laissé par la dernière comparaison. Hors de la 2e quête, quand tous les héros sont éliminés, cette comparaison est celle du numéro de quête à 1 : ZF = 0, et le message « LES JOUEURS SONT TOUS ELIMINES » de ce chemin n'est pas affiché. Les autres appelants testent AL. | |
 
 ## Événements scriptés de fouille

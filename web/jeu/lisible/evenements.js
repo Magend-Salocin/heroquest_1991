@@ -6,7 +6,7 @@
 // 2e du jeu.
 
 import { Module, QUEST } from './module.js';
-import { OCTET, MOT, definirVariables } from './donnees.js';
+import { OCTET, MOT, OBJET_QUETE, TABLES, definirVariables } from './donnees.js';
 
 definirVariables({
   evenementA: [0x3fbf, OCTET],
@@ -15,6 +15,9 @@ definirVariables({
   sorcierReveille: [0x3fc3, OCTET],      // quête 12 du jeu : le message n'est affiché qu'une fois
   etatQuete: [0x3fc6, OCTET],            // bit n : héros n hors de la quête ; 0Fh = plus aucun
   herosAbsents: [0x3fc5, OCTET],
+  zoneNouvelle: [0x3f9e, OCTET],         // FFh si revele_zone révèle la zone pour la première fois, sinon NOT zone
+  coinZoneVue: [0x3fe0, MOT],
+  herosSortis: [0x3fbd, OCTET],          // 1re quête du jeu : héros sortis par l'escalier            // x, y du coin de la zone révélée (origine de la fenêtre de vue)
 });
 
 const QUETE = { ragnar: 1, legsOrc: 5, karlen: 6, chateau: 9, brouette: 0x0b, sallesFroides: 0x0f, couloirsSilencieux: 0x10 };
@@ -33,6 +36,19 @@ const QUETE_OR_PRINCE = 3;               // 4e quête : le héros sorti peut rev
 const QUETE_SANS_FIN = 0x0f;             // à partir de la 16e quête : pas de routine de fin
 const SPRITE_AU_REPOS = 1;
 const ATTENTE_PAUSE_250 = 0xfa;
+const ZONES_PANNEAU = 0x48a4;            // zones cliquables du panneau pendant un tour
+const DEPART_OR_PRINCE = { x: 3, y: 11 };  // 4e quête : case de départ de celui qui retourne chercher l'or
+const COFFRES_OR_PRINCE = 3;
+const ZONES_REVELEES = 0x53c3;           // 4 octets par zone : x, y du coin, ?, FFh une fois révélée
+const LIGNES_GRILLE = 0x5ac5;            // adresse de chaque rangée dans la grille (y × 26)
+const GRILLE_ZONES = 0x546f;
+const TAILLE_GRILLE = 0x200;
+const MONSTRES = 0x4d4a;
+const MONSTRE_PAS_VU = 0x80;             // octet +0 du monstre
+const CASE_VUE = 0xc0;                   // case vue et bord vu (grille des zones)
+const SANS_EVENEMENT = 1;                // BP : révélation sans drapeau de quête
+// Zone dont la première révélation pose un drapeau, par quête.
+const ZONE_EVENEMENT = { [QUETE.ragnar]: 0x16, [QUETE.legsOrc]: 0x1d, [QUETE.karlen]: 0x19, [QUETE.chateau]: 0x18, [QUETE.brouette]: 0x1f, [QUETE.sallesFroides]: 0x1f };
 const MESSAGE = {
   blessuresMortelles: 0x0020,           // VOUS AVEZ ESSUYE DES BLESSURES MORTELLES. VOUS AVEZ ECHOUE DANS CETTE QUETE
   tousElimines: 0x001e,                  // LES JOUEURS SONT TOUS ELIMINES
@@ -45,7 +61,19 @@ const MESSAGE = {
   sorcierReveille: 0x00ee,               // VOUS AVEZ ROMPU LE CACHET MAGIQUE ...
   pieceTournante: 0x022c,                // C'EST UNE PIECE TOURNANTE. ATTENTION EN LA QUITTANT
   brumeMort: 0x0234,                     // LA BRUME DE LA MORT HANTE CES SALLES ...
+  premierSorti: 0x0092,                  // VOUS ETES LE PREMIER A ECHAPPER AU LABYRINTHE ... 100 PIECES D'OR
+  sauveurRagnar: 0x009c,                 // L'EMPEREUR OFFRE 100 PIECES D'OR AU SAUVEUR DE SIR RAGNARD
+  coffreGarde: 0x00ae,                   // VOUS DEVENEZ PLUS RICHE MAIS NE SEREZ PEUT-ETRE JAMAIS CHAMPION
+  coffreRendu: 0x00b0,                   // LE PRINCE VOUS REMERCIE ... SA RECOMPENSE EST DE 200 PIECES
+  deciderCoffre: 0x00b2,                 // VOUS DEVEZ DECIDER ... (0 GARDER LE COFFRE, 1 RENDEZ-LE AU PRINCE)
+  encoreDeLOr: 0x00b4,                   // IL Y A ENCORE DE L'OR ... (0 ABANDONNEZ LA QUETE, 1 ALLEZ CHERCHER PLUS D'OR)
+  primeKarlen: 0x00c6,                   // L'EMPEREUR VOUS REMERCIE D'AVOIR RECHERCHE KARLEN ... 100 PIECES D'OR
+  primeBalur: 0x00cc,                    // L'EMPEREUR OFFRE AUX ASSASSINS DE BALUR ... 150 PIECES D'OR
+  balurVivant: 0x00ce,                   // BALUR EST TOUJOURS VIVANT. VOUS NE RECEVEZ PAS DE PRIME
+  orSansValeur: 0x00dc,                  // L'OR TROUVE DANS LA MINE ETAIT FAUX, SANS VALEUR
 };
+const BOUTON_RENDRE = 1;                 // deciderCoffre
+const BOUTON_ABANDONNER = 0;             // encoreDeLOr
 
 export class Evenements extends Module {
   // ---- quete_continue (0x06B4) : AL = 1 tant que la quête continue. Elle s'arrête quand tous les
@@ -151,6 +179,77 @@ export class Evenements extends Module {
     return this.sauter(QUEST.message_puis_sortie, { si: MESSAGE.sorcierReveille });
   }
 
+  // ---- revele_zone (0x1514) : AL = zone, BP = 1 pour une révélation sans événement. Note le coin de
+  // la zone (coin_zone), puis, à la première révélation, pose le drapeau de la quête si c'est sa zone
+  // (03-regles.md, « Événements de quête »). zone_nouvelle = FFh à la première révélation, NOT zone
+  // sinon. Continue dans adresse_case avec le coin : BX = sa case dans la grille des zones.
+  // Constat : dans les quêtes 6, 7, 10 et 12 du jeu, la zone de l'événement n'est pas marquée
+  // révélée ; elle reste « nouvelle » et le drapeau est reposé à chaque révélation.
+  reveleZone(zone, sansEvenement) {
+    const d = this.donnees;
+    const m = this.machine;
+    const fiche = (ZONES_REVELEES + 4 * zone) & 0xffff;
+    const coin = d.mot(fiche);
+    d.coinZoneVue = coin;
+    m.dx = (m.dx & 0xff00) | zone;
+    let nouvelle = zone;
+    if (sansEvenement !== SANS_EVENEMENT && d.octet(fiche + 3) === 0) {
+      const marquer = this.evenementDeZone(zone);
+      if (marquer) d.ecrireOctet(fiche + 3, 0xff);
+      nouvelle = 0;
+    }
+    d.zoneNouvelle = ~nouvelle & 0xff;
+    this.adresseCase(coin & 0xff, coin >> 8);
+  }
+
+  // Le drapeau de la quête pour la zone révélée. Rend faux si la zone ne doit pas être marquée.
+  evenementDeZone(zone) {
+    const d = this.donnees;
+    const quete = d.numeroQuete;
+    if (!(quete in ZONE_EVENEMENT) || ZONE_EVENEMENT[quete] !== zone) return true;
+    switch (quete) {
+      case QUETE.ragnar:
+        this.alarmeRagnar();
+        return true;
+      case QUETE.sallesFroides:
+        if (d.evenementA === 0) d.evenementA = 0x81;
+        return true;
+      case QUETE.chateau:
+        if (d.evenementB === 1) return true;
+        d.evenementB = 2;
+        return false;
+      case QUETE.karlen:
+        if (d.evenementB !== 0xff) return true;
+        d.evenementB = d.personnageCourant | 0x80;
+        return false;
+      default:                                    // legs du seigneur orc, brouette du sorcier
+        d.evenementB = 1;
+        return false;
+    }
+  }
+
+  // 2e quête du jeu : Sir Ragnar trouvé. Sa fiche entre en jeu, tout le plateau est vu, et le bit
+  // « pas encore vu » de chacun des 32 monstres est inversé (xor) : les monstres cachés entrent en
+  // jeu, ceux déjà vus sont de nouveau cachés.
+  alarmeRagnar() {
+    const d = this.donnees;
+    d.ecrireOctet(FICHE_RAGNAR, 1);
+    d.evenementA = d.personnageCourant | 0x80;
+    for (let n = 0; n < TAILLE_GRILLE; n++) d.ecrireOctet(GRILLE_ZONES + n, d.octet(GRILLE_ZONES + n) | CASE_VUE);
+    for (let n = 0; n < 32; n++) d.ecrireOctet(MONSTRES + 10 * n, d.octet(MONSTRES + 10 * n) ^ MONSTRE_PAS_VU);
+  }
+
+  // adresse_case (0x1602) : BX = adresse de la case (x, y) dans la grille des zones, AL = sa zone.
+  adresseCase(x, y) {
+    const d = this.donnees;
+    const m = this.machine;
+    const ligne = d.mot(LIGNES_GRILLE + 2 * y);
+    const adresse = (ligne + x + GRILLE_ZONES) & 0xffff;
+    m.bx = adresse;
+    m.cx = x;
+    m.ax = (ligne & 0xff00) | (d.octet(adresse) & 0x3f);
+  }
+
   // ---- Héros hors de la quête
 
   // pose_bit_heros (0x26EB) : pose le bit du héros heros_courant (0 à 3) dans l'octet donné.
@@ -165,8 +264,13 @@ export class Evenements extends Module {
     const bit = (1 << heros) & 0xff;
     m.cx = (m.cx & 0x00ff) | (bit << 8);
     m.ax = m.ax & 0xff00;
-    m.bx = adresse;
     d.ecrireOctet(adresse, d.octet(adresse) | bit);
+  }
+
+  // heros_absent (0x26E8) : le héros est absent (heros_absents). BX = l'octet, même si rien n'est posé.
+  herosAbsent() {
+    this.machine.bx = 0x3fc5;
+    this.poserBitHeros(0x3fc5);
   }
 
   // heros_hors_quete (0x26E2) : le héros est sorti ou mort (etat_quete), et absent (heros_absents).
@@ -223,6 +327,173 @@ export class Evenements extends Module {
     }
     yield* this.afficherMessage(MESSAGE.echappe);
     return this.sauter(d.mot(FINS_QUETES + ((2 * d.numeroQuete) & 0xff)));
+  }
+
+  // ---- Fins des quêtes (table fins_quetes), quand un héros sort par l'escalier. Chacune finit par
+  // apres_sortie. Les numéros de quête sont ceux du jeu.
+
+  // fin_labyrinthe (0x18BE), 1re quête : 100 pièces au premier héros sorti.
+  *finLabyrinthe() {
+    const d = this.donnees;
+    d.herosSortis += 1;
+    if (d.herosSortis === 1) yield* this.messageEtOr(MESSAGE.premierSorti, 100);
+    return yield* this.apresSortie();
+  }
+
+  // fin_karlen (0x18DF), 7e quête : 100 pièces si Karlen a été trouvé (evenement_b n'est plus FFh).
+  *finKarlen() {
+    if (this.donnees.evenementB !== 0xff) yield* this.messageEtOr(MESSAGE.primeKarlen, 100);
+    return yield* this.apresSortie();
+  }
+
+  *messageEtOr(message, pieces) {
+    yield* this.appeler(QUEST.affiche_message, { bx: message, si: message });
+    yield* this.appeler(QUEST.ajoute_or, { dx: pieces });
+  }
+
+  // fin_ragnar (0x18F1), 2e quête : quand Sir Ragnar sort, 200 pièces au héros qui l'a trouvé
+  // (evenement_a). Constat : le message annonce 100 pièces.
+  *finRagnar() {
+    const d = this.donnees;
+    if (d.personnageCourant === 4) {
+      yield* this.afficherMessage(MESSAGE.sauveurRagnar);
+      yield* this.appeler(QUEST.fiche_personnage, { al: d.evenementA });
+      yield* this.appeler(QUEST.ajoute_or_di, { di: this.machine.si, dx: 200 });
+    }
+    return yield* this.apresSortie();
+  }
+
+  // fin_or_faux (0x1912), 10e quête : le héros qui porte l'or de la mine perd 5000 pièces.
+  *finOrFaux() {
+    const fiche = this.donnees.ficheCourante;
+    this.machine.di = fiche.adresse;
+    if (!fiche.porte('objetsQuete', OBJET_QUETE.orDeLaMine)) return yield* this.apresSortie();
+    fiche.or -= 5000;
+    return yield* this.messagePuisSortie(MESSAGE.orSansValeur);
+  }
+
+  // fin_course (0x1A04), 9e quête : l'objet de quête porté est retiré.
+  *finCourse() {
+    const fiche = this.donnees.ficheCourante;
+    this.machine.di = fiche.adresse;
+    fiche.retire('objetsQuete', OBJET_QUETE.objetPorte);
+    return yield* this.apresSortie();
+  }
+
+  // fin_balur (0x1A0F), 8e quête : 150 pièces au héros qui a tué Balur (evenement_b), à sa sortie.
+  *finBalur() {
+    const d = this.donnees;
+    this.machine.si = MESSAGE.balurVivant;
+    if (d.evenementB === 0xff) return yield* this.messagePuisSortie(MESSAGE.balurVivant);
+    if (d.personnageCourant === d.evenementB) {
+      yield* this.afficherMessage(MESSAGE.primeBalur);
+      this.machine.di = d.adresseFicheCourante;
+      yield* this.appeler(QUEST.ajoute_or, { dx: 150 });
+    }
+    return yield* this.apresSortie();
+  }
+
+  // fin_or_prince (0x192A), 4e quête : le héros qui rapporte le coffre le garde ou le rend au prince
+  // (« récompense de 200 pièces » : 50 pièces sont retirées). S'il reste de l'or (moins de 3 coffres
+  // ramassés), il peut retourner le chercher : il repart de la case de départ et continue son tour.
+  // Sinon, ou s'il abandonne, il sort de la quête (fin_quete ne l'a pas fait pour cette quête).
+  // Bogue de l'original : case_prise_heros ne compare que la colonne ; la case de départ (3, 11)
+  // est prise dès qu'un autre héros est en colonne 3, et le héros est alors placé en (4, 11) ou en
+  // (3, 12), même occupées.
+  *finOrPrince() {
+    const d = this.donnees;
+    yield* this.appeler(QUEST.apres_sortie);
+    if (d.ficheCourante.porte('objetsQuete', OBJET_QUETE.objetPorte)) {
+      yield* this.afficherMessage(MESSAGE.deciderCoffre);
+      yield* this.appeler(QUEST.redessine_plateau);
+      if (d.choixMenu === BOUTON_RENDRE) {
+        yield* this.afficherMessage(MESSAGE.coffreRendu);
+        yield* this.appeler(QUEST.redessine_plateau);
+        d.ficheCourante.or -= 50;
+      } else {
+        yield* this.afficherMessage(MESSAGE.coffreGarde);
+        yield* this.appeler(QUEST.redessine_plateau);
+      }
+    }
+    let retourne = false;
+    if (d.coffresRamasses !== COFFRES_OR_PRINCE) {
+      yield* this.afficherMessage(MESSAGE.encoreDeLOr);
+      yield* this.appeler(QUEST.redessine_plateau);
+      retourne = d.choixMenu !== BOUTON_ABANDONNER;
+    }
+    const fiche = d.ficheCourante;
+    this.machine.di = fiche.adresse;
+    if (retourne) {
+      d.ecrireOctet(HEROS_EN_JEU + d.personnageCourant, 0);
+      fiche.present = 0xff;
+      const { x, y } = this.caseDeRetour(fiche.adresse);
+      fiche.x = x;
+      fiche.y = y;
+      fiche.retire('objetsQuete', OBJET_QUETE.objetPorte);
+      d.deplacementRestant = 0;
+      d.finDuTour = 0;
+      d.vueARefaire = 1;                                  // redessin_plateau
+    } else {
+      d.ecrireOctet(HEROS_COURANT, d.personnageCourant);
+      yield* this.appeler(QUEST.heros_hors_quete);
+      d.ecrireOctet(HEROS_EN_JEU + d.personnageCourant, 0xff);
+      fiche.present = 0;
+      d.finDuTour = 1;
+    }
+    this.retourAuPanneau();
+    return undefined;
+  }
+
+  // Case de départ de celui qui retourne chercher l'or. Les essais sont (3, 11), (4, 11) puis
+  // (3, 12) ; ce dernier est retenu s'il est « pris », (2, 12) sinon. La colonne étant celle du
+  // premier essai, déjà prise, (2, 12) n'est jamais choisie.
+  caseDeRetour(fiche) {
+    const { x, y } = DEPART_OR_PRINCE;
+    if (!this.colonnePriseHeros(fiche, x)) return { x, y };
+    if (!this.colonnePriseHeros(fiche, x + 1)) return { x: x + 1, y };
+    if (this.colonnePriseHeros(fiche, x)) return { x, y: y + 1 };
+    return { x: x - 1, y: y + 1 };
+  }
+
+  // case_prise_heros (0x19C2) : CF = 1 si une autre des 4 fiches de héros (vide ou non) est sur la
+  // case (AL, AH). Bogue de l'original : le stc suit la comparaison de y sans la tester ; il suffit
+  // que x soit égal. Rend SI sur la fiche trouvée (ou après la 4e), CX = fiches restantes.
+  colonnePriseHeros(fiche, x) {
+    const d = this.donnees;
+    const m = this.machine;
+    let restantes = 4;
+    let adresse = TABLES.fichesPersonnages;
+    while (restantes > 0 && (adresse === fiche || d.octet(adresse + 1) !== x)) {
+      restantes -= 1;
+      adresse += 26;
+    }
+    m.si = adresse;
+    m.cx = restantes;
+    m.cf = restantes > 0 ? 1 : 0;
+    return restantes > 0;
+  }
+
+  // loc_6EAA : le panneau redevient cliquable et le plateau est redessiné (redessin_plateau).
+  retourAuPanneau() {
+    this.donnees.adresseZonesActives = ZONES_PANNEAU;
+    this.donnees.vueARefaire = 1;
+  }
+
+  // message_puis_sortie (0x1A35) : le message SI, puis apres_sortie.
+  *messagePuisSortie(message) {
+    yield* this.appeler(QUEST.affiche_message, { bx: message, si: message });
+    return yield* this.apresSortie();
+  }
+
+  // apres_sortie (0x1A3A) : plateau redessiné ; « LES JOUEURS SONT TOUS ELIMINES » si la quête est
+  // finie ; pause ; retour au panneau.
+  *apresSortie() {
+    yield* this.appeler(QUEST.redessine_plateau);
+    yield* this.appeler(QUEST.quete_continue);
+    if ((this.machine.ax & 0xff) === 0) yield* this.afficherMessage(MESSAGE.tousElimines);
+    yield* this.appeler(QUEST.pause_150);
+    this.retourAuPanneau();
+    return undefined;
   }
 
   // ---- evenements_et_piege (0x06D0) : evenements_tour, puis le piège en cours.

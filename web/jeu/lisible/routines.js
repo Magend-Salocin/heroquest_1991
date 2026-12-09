@@ -464,6 +464,58 @@ export const ROUTINES_QUEST = {
     // Sortie AL, et les drapeaux de la dernière comparaison (un appelant teste ZF).
     executer({ evenements }) { evenements.queteContinue(); },
   },
+  0x18be: {
+    nom: 'fin_labyrinthe', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finLabyrinthe(),
+  },
+  0x18df: {
+    nom: 'fin_karlen', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finKarlen(),
+  },
+  0x18f1: {
+    nom: 'fin_ragnar', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finRagnar(),
+  },
+  0x1912: {
+    nom: 'fin_or_faux', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finOrFaux(),
+  },
+  0x192a: {
+    nom: 'fin_or_prince', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finOrPrince(),
+  },
+  0x1a04: {
+    nom: 'fin_course', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finCourse(),
+  },
+  0x1a0f: {
+    nom: 'fin_balur', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.finBalur(),
+  },
+  0x1a3a: {
+    nom: 'apres_sortie', cout: 10, sortie: [], etapes: true,
+    executer: ({ evenements }) => evenements.apresSortie(),
+  },
+  0x1a35: {
+    nom: 'message_puis_sortie', cout: 10, sortie: [], etapes: true,
+    // Entrée SI : le message.
+    executer: ({ evenements }, m) => evenements.messagePuisSortie(m.si),
+  },
+  0x19c2: {
+    nom: 'case_prise_heros', cout: 25, sortie: ['si', 'cx'],
+    // Entrée DI : la fiche du héros, AL = x (AH = y, non comparé). Sortie CF = 1 si prise.
+    executer({ evenements }, m) { evenements.colonnePriseHeros(m.di, m.ax & 0xff); },
+  },
+  0x1514: {
+    nom: 'revele_zone', cout: 106, sortie: ['ax', 'bx', 'cx', 'dx'],
+    // Entrée AL = zone, BP = 1 sans événement. Sortie BX = case du coin de la zone (grille des zones).
+    executer({ evenements }, m) { evenements.reveleZone(m.ax & 0xff, m.bp); },
+  },
+  0x1602: {
+    nom: 'adresse_case', cout: 11, sortie: ['ax', 'bx', 'cx'],
+    // Entrée CL = x, CH = y. Sortie BX = adresse dans la grille des zones, AL = zone.
+    executer({ evenements }, m) { evenements.adresseCase(m.cx & 0xff, m.cx >> 8); },
+  },
   0x26eb: {
     nom: 'pose_bit_heros', cout: 12, sortie: ['ax', 'cx'],
     // Entrée BX : l'octet où poser le bit du héros heros_courant.
@@ -471,7 +523,7 @@ export const ROUTINES_QUEST = {
   },
   0x26e8: {
     nom: 'heros_absent', cout: 14, sortie: ['ax', 'bx', 'cx'],
-    executer({ evenements }) { evenements.poserBitHeros(0x3fc5); },
+    executer({ evenements }) { evenements.herosAbsent(); },
   },
   0x26e2: {
     nom: 'heros_hors_quete', cout: 28, sortie: ['ax', 'bx', 'cx'],
