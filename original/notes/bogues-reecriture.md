@@ -85,6 +85,8 @@ Comportements du code de 1991 trouvés en réécrivant les routines dans `web/je
 | Routine | Constat | Note à revoir |
 | --- | --- | --- |
 | `sort_guerison` (0x0F06) | La guérison du corps (sort 12) peut viser un monstre (`proprietes_sorts` = 3). SI est alors l'enregistrement du monstre : ses drapeaux (+6) gagnent 4, plafonnés par l'octet lu en DS:4394 + 5, après la table des points de départ. | 03-regles.md, « Sorts » |
+| `retire_sort` (0x2D84) | Le génie qui révèle la pièce est rangé comme sort 13 (`menu_genie`). `retire_sort` en tire le bit 0x40 de +0x0C, qu'elle inverse : le bit du génie (+0x0B bit 0x20) reste. Ordonner au génie de révéler la pièce ne le consomme pas, et chaque fois le bit 0x40 de +0x0C change. | 03-regles.md, « Sorts », point 5 : « chaque sort ne sert qu'une fois par quête » |
+| `sort_sur_monstre` (0x0E4E) | Sur le Sorcier-Roi, « IL A ETE GASPILLE », mais seul le sort choisi (+0x16) est effacé : `retire_sort` n'est pas appelée et le sort reste connu. Ailleurs (cible hors de vue, aucune cible), le sort gaspillé est bien retiré. | 03-regles.md, « Sorts » |
 | `sort_feu_colere` (0x0FBC), `sort_boule_feu` | Un héros qui résiste au feu (bouclier blanc) reçoit le message 0x78 de la boule de feu, même pour le feu de colère. Le feu de colère tue un héros à 1 point ; à 0, le compteur passe à 255. | |
 
 ## Événements de quête

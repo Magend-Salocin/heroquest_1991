@@ -428,6 +428,37 @@ export const ROUTINES_QUEST = {
     // Entrée AL : le piège (2, 3 ou 4).
     executer: ({ pieges }, m) => pieges.piegeDes(m.ax & 0xff),
   },
+  // ---- Lancement des sorts (sorts.js). sort_sur_monstre, sort_sur_heros, lance_sort et
+  // sort_message sont des étiquettes à l'intérieur d'autres routines, atteintes par un saut.
+  0x2c74: {
+    nom: 'action_sort', cout: 12, sortie: [], etapes: true,
+    executer: ({ sorts }) => sorts.actionSort(),
+  },
+  0x0e4e: {
+    nom: 'sort_sur_monstre', cout: 12, sortie: [], etapes: true,
+    // Entrée DI : la fiche du lanceur.
+    executer: ({ sorts }) => sorts.sortSurMonstre(),
+  },
+  0x0e79: {
+    nom: 'sort_sur_heros', cout: 4, sortie: [], etapes: true,
+    // Entrée AL : le type du personnage visé.
+    executer: ({ sorts }, m) => sorts.sortSurHeros(m.ax & 0xff),
+  },
+  0x0e7f: {
+    nom: 'lance_sort', cout: 12, sortie: [], etapes: true,
+    // Entrée DS:3FCA : le personnage visé (0 à 4), 5 monstre (SI la cible), 6 case vide.
+    executer: ({ sorts }) => sorts.lancerSort(),
+  },
+  0x0f6d: {
+    nom: 'sort_message', cout: 3, sortie: [], etapes: true,
+    // Entrée BX : le message.
+    executer: ({ sorts }, m) => sorts.sortMessage(m.bx),
+  },
+  0x2d84: {
+    nom: 'retire_sort', cout: 20, sortie: ['ax', 'bx'],
+    // Entrée DI : la fiche du lanceur.
+    executer({ sorts }, m) { sorts.retirerSort(m.di); },
+  },
   // ---- Effets des sorts (sorts.js). Atteints par jmp [effet_sort_choisi] (AL héros visé ou 5,
   // SI cible) ; finissent par un saut vers sort_message, mort_puis_fin_action ou sort_genie_revele.
   // Pas de champ fin : ces adresses sont à l'intérieur d'autres routines, que le code généré

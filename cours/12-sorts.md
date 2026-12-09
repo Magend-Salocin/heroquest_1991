@@ -18,7 +18,25 @@ Le mage et l'elfe connaissent des sorts, un par élément : eau, air, feu, terre
 
 ## Le code
 
-Le module est [web/jeu/lisible/sorts.js](../web/jeu/lisible/sorts.js). Le choix du sort et de la cible est encore du code traduit ; ce module contient les effets.
+Le module est [web/jeu/lisible/sorts.js](../web/jeu/lisible/sorts.js) : le lancement (choix du sort et de la cible, ligne de vue) et les effets.
+
+### Le lancement
+
+Après le choix du sort dans l'inventaire et le clic sur une cible, `lancerSort` retire le sort de la fiche (une fois par quête), joue son son, puis vérifie qu'on voit la cible :
+
+```js
+if (SANS_VUE.includes(sort)) return this.effet();          // génie, feu de colère
+this.poserRegistres({ al: d.herosVise });
+if (d.herosVise === fiche.type) return this.effet();       // sur soi-même
+yield* this.appeler(QUEST.adresse_case_perso);
+const zone = m.ax & 0xff;
+if (zone >= PREMIERE_PIECE) {
+  const zoneCible = d.octet(d.caseDesignee - DECALAGE_GRILLE_ZONES) & 0x3f;
+  if (zoneCible === zone) return this.effet();               // même pièce
+}
+```
+
+Les tests les moins chers passent d'abord : le numéro du sort, puis la cible, puis la zone. La ligne de vue (leçon 9), qui parcourt des cases une à une, ne vient qu'en dernier. Dans une pièce, tout le monde se voit ; dans un couloir (zones 1 à 20), il faut tracer la ligne.
 
 ### Une table de routines
 
@@ -88,6 +106,15 @@ sortGuerison(adresse) {
 
 Soigner un monstre change son état de façon imprévisible. Les langages modernes évitent ce genre d'erreur avec des types : une fonction qui attend une fiche de héros refuserait un monstre. En assembleur, une adresse est une adresse. Voir [bogues-reecriture.md](../original/notes/bogues-reecriture.md#sorts).
 
+Un second bogue vient d'un numéro inventé. Les sorts connus sont des bits : sorts 1 à 6 dans un octet, 7 à 12 dans le suivant. Quand on ordonne au génie (sort 6) de révéler la pièce, le jeu range un sort 13 qui n'existe pas, pour choisir une autre routine dans la table. Mais `retirerSort` calcule le bit à partir de ce numéro :
+
+```js
+if (sort >= 7) { bits = 0x100; sort -= 6; }      // 13 : 7e bit du second octet (0x40)
+for (sort -= 1; sort !== 0; sort -= 1) bits = (bits * 2) & 0xffff;
+```
+
+C'est le bit 0x40 du second octet qui est inversé, et non celui du génie. Le génie qui révèle la pièce n'est jamais retiré : on peut le relancer à chaque tour. Un même nombre sert à deux choses (choisir la routine, désigner le bit), et la seconde n'a pas été prévue pour la valeur ajoutée.
+
 ## Exercices
 
 1. **Observer.** Lancer la boule de feu sur un monstre plusieurs fois (en rejouant la quête). Combien de fois résiste-t-il ? Calculer la probabilité qu'aucun des deux dés ne soit un bouclier blanc (leçon 1).
@@ -96,7 +123,9 @@ Soigner un monstre change son état de façon imprévisible. Les langages modern
 
 3. **Des types.** Réécrire `sortGuerison` pour qu'elle prenne un objet `{ sorte: 'heros' | 'monstre', adresse }` et refuse un monstre. Pourquoi `lisible.mjs` signale-t-il alors un écart ?
 
-4. **Aller plus loin.** Chercher dans `proprietes_sorts` ([03-regles.md](../original/notes/03-regles.md#sorts)) quels autres sorts « à effet » pourraient viser un monstre si la table était différente, et ce qu'ils écriraient.
+4. **Le génie infini.** Avec l'enchanteur, lancer le génie et lui ordonner de révéler la pièce. Rouvrir les sorts au tour suivant : le génie est-il encore là ? Dans l'inspecteur, regarder les octets +0x0B et +0x0C de la fiche avant et après.
+
+5. **Aller plus loin.** Chercher dans `proprietes_sorts` ([03-regles.md](../original/notes/03-regles.md#sorts)) quels autres sorts « à effet » pourraient viser un monstre si la table était différente, et ce qu'ils écriraient.
 
 ## Pour aller plus loin
 

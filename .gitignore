@@ -31,3 +31,6 @@ Thumbs.db
 
 # Réglages locaux de Claude Code
 .claude/settings.local.json
+
+# Rendus des vidéos des leçons (fichiers lourds)
+/cours/videos/rendus/

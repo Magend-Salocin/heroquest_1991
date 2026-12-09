@@ -22,7 +22,7 @@ const LECTURES_PAR_CLIC = 40;                // les boutons changent d'état tou
 // TEMOIN=e0e : compte les cas où cet octet de DS change (pour vérifier qu'un chemin rare est couvert).
 const TEMOIN = process.env.TEMOIN ? parseInt(process.env.TEMOIN, 16) : null;
 // Routines qui attendent un clic gauche (sinon le cas dure jusqu'à LIMITE).
-const CLIC_GAUCHE = new Set(['tirage_deplacement', 'tour_personnage']);
+const CLIC_GAUCHE = new Set(['tirage_deplacement', 'tour_personnage', 'action_sort']);
 // Routines qui lisent la zone sous le curseur : le curseur est placé sur une zone du panneau
 // (ou ailleurs, une fois sur trois).
 const CURSEUR_SUR_LES_ZONES = new Set(['zone_panneau', 'clic_tour', 'commandes_tour']);
@@ -141,6 +141,42 @@ const preparerSort = (cas) => {
   octetDS(cas, 0x3fa7, alea(4));
   octetDS(cas, 0x3f9b, alea(4));
   cas.etat.di = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+};
+// Lancement d'un sort : lanceur elfe ou enchanteur (fiche courante), sort 1 à 13, sorts connus au
+// hasard ; cible héros (parfois le lanceur), monstre posé près de lui ou case vide ; case désignée
+// sur la cible, dans la même pièce que le lanceur une fois sur trois ; obstacles semés.
+const preparerLancement = (cas) => {
+  const lanceur = 2 + alea(2);
+  const fiche = 0x4663 + 26 * lanceur;
+  octetDS(cas, 0x4637, fiche & 0xff); octetDS(cas, 0x4638, fiche >> 8);
+  octetDS(cas, 0x3fa7, lanceur);
+  octetDS(cas, fiche, 1);
+  octetDS(cas, fiche + 0x19, lanceur);
+  octetDS(cas, fiche + 0x16, 1 + alea(13));
+  octetDS(cas, fiche + 0x0b, alea(64)); octetDS(cas, fiche + 0x0c, alea(64));
+  const monstre = monstrePres(cas);
+  octetDS(cas, 0x3fd4, monstre & 0xff); octetDS(cas, 0x3fd5, monstre >> 8);
+  const vise = alea(6) === 0 ? lanceur : alea(8) === 0 ? 6 : alea(6);
+  octetDS(cas, 0x3fca, vise);
+  const cible = vise === 5 ? monstre : 0x4663 + 26 * (vise < 5 ? vise : 0);
+  if (vise < 5) {
+    octetDS(cas, cible, 1);
+    octetDS(cas, cible + 6, alea(5));
+    const [x, y] = autourDuHeros(cas);
+    if (vise !== lanceur) { octetDS(cas, cible + 1, x); octetDS(cas, cible + 2, y); }
+  }
+  cas.etat.si = cible;
+  cas.etat.di = fiche;
+  const [cx, cy] = [lireOctetDS(cas, cible + 1), lireOctetDS(cas, cible + 2)];
+  const caseCible = cy * 26 + cx;
+  octetDS(cas, 0x3fd0, (0x586f + caseCible) & 0xff); octetDS(cas, 0x3fd1, (0x586f + caseCible) >> 8);
+  if (alea(3) === 0) {                                    // même pièce
+    const piece = 0x15 + alea(20);
+    const [hx, hy] = heroCoord(cas);
+    octetDS(cas, 0x546f + hy * 26 + hx, piece);
+    octetDS(cas, 0x546f + caseCible, piece);
+  }
+  octetDS(cas, 0x3f9b, alea(4));
 };
 // Événement scripté de fouille : DI la fiche courante, points de corps de 0 à 3, objet porté ou
 // non, coffres et clés déjà ramassés, zones déjà fouillées, héros sur les cases du trône de Melar.
@@ -318,6 +354,52 @@ const ENTREES = {
   reveille_monstre_case: (cas) => { semerObstacles(cas); cas.etat.bx = 0x566f + alea(494); },
   ...Object.fromEntries(['sort_brume', 'sort_guerison', 'sort_sommeil', 'sort_tempete', 'sort_vent', 'sort_genie', 'sort_courage',
     'sort_boule_feu', 'sort_feu_colere', 'sort_traverse_roche', 'sort_peau_pierre'].map((nom) => [nom, preparerSort])),
+  lance_sort: preparerLancement,
+  // Icône des sorts : la souris reste sur une case de sort de l'inventaire (12 sorts connus le plus
+  // souvent) ; une fois la carte ouverte, elle est sur la case du plateau qui est dessous, où l'on
+  // pose un monstre, un héros ou rien, case vue ou non. Lanceur parfois ni elfe ni enchanteur.
+  action_sort: (cas) => {
+    preparerLancement(cas);
+    const fiche = lireOctetDS(cas, 0x4637) | (lireOctetDS(cas, 0x4638) << 8);
+    if (alea(8) === 0) octetDS(cas, 0x3fa7, alea(5));
+    octetDS(cas, 0x4301, alea(8) ? 0x1c : alea(256));
+    octetDS(cas, 0x402c, alea(3) === 0 ? 1 : 0);
+    octetDS(cas, fiche + 0x0b, alea(4) ? 0x3f : alea(64));
+    octetDS(cas, fiche + 0x0c, alea(4) ? 0x3f : alea(64));
+    const [x, y] = [60 + 40 * alea(6), alea(2) ? 144 : 104];
+    cas.souris = { x, y };
+    const [cx, cy] = [(x - 56) >> 3, (y - 16) >> 3];
+    const index = cy * 26 + cx;
+    if (alea(5)) octetDS(cas, 0x546f + index, lireOctetDS(cas, 0x546f + index) | 0x40);
+    const occupant = alea(3);
+    if (occupant === 0) {
+      const monstre = lireOctetDS(cas, 0x3fd4) | (lireOctetDS(cas, 0x3fd5) << 8);
+      octetDS(cas, monstre, 1); octetDS(cas, monstre + 1, cx); octetDS(cas, monstre + 2, cy);
+      octetDS(cas, 0x586f + index, (monstre - 0x4d4a) / 10 + 1);
+    } else if (occupant === 1) {
+      const autre = 0x4663 + 26 * alea(4);
+      octetDS(cas, autre, 1); octetDS(cas, autre + 1, cx); octetDS(cas, autre + 2, cy);
+      octetDS(cas, 0x586f + index, 0);
+    } else {
+      octetDS(cas, 0x586f + index, 0);
+    }
+  },
+  sort_sur_heros: (cas) => {
+    preparerLancement(cas);
+    cas.etat.ax = (cas.etat.ax & 0xff00) | lireOctetDS(cas, 0x3fca) % 5;
+  },
+  sort_sur_monstre: (cas) => {
+    preparerLancement(cas);
+    const monstre = lireOctetDS(cas, 0x3fd4) | (lireOctetDS(cas, 0x3fd5) << 8);
+    octetDS(cas, monstre + 9, alea(2) ? [11, 12, 14][alea(3)] : alea(20));
+    octetDS(cas, 0x3f92, alea(2) ? 0x0f + alea(9) : alea(15));
+  },
+  retire_sort: (cas) => {
+    const fiche = 0x4663 + 26 * alea(4);
+    cas.etat.di = fiche;
+    octetDS(cas, fiche + 0x16, alea(8) ? alea(14) : alea(256));
+  },
+  sort_message: (cas) => { cas.etat.bx = 0x24 + 2 * alea(54); },
   // Événements de quête : quêtes concernées, drapeaux et message en attente au hasard.
   quete_continue: (cas) => {
     octetDS(cas, 0x3fc6, alea(2) ? 0x0f : alea(16));

@@ -43,6 +43,8 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 
+Chaque leçon a une vidéo courte : direction artistique et storyboards dans [videos/](videos/README.md).
+
 ## Règle du dépôt
 
 Le dépôt est public. Les leçons citent uniquement le code lisible et les notes du projet, jamais le désassemblage (`original/asm/`) ni le code généré (`web/jeu/*.gen.js`), qui viennent du jeu d'origine.

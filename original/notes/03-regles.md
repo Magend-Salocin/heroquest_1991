@@ -217,15 +217,15 @@ Les 12 sorts du jeu de plateau, numérotés par élément, trois par trois. Leur
 
 Écart avec le jeu de plateau : la résistance au sommeil et aux sorts de feu se joue sur un ou deux dés de combat (bouclier blanc), et non sur les points d'esprit de la cible.
 
-Les sorts sont sans effet sur le Sorcier-Roi : avant l'effet, le jeu teste le type de la cible (champ +9 du monstre : 0x0B ou 0x0C avant la quête 15 du code, 0x0E ensuite) et affiche « CE SORT N'A AUCUN EFFET SUR UN ENNEMI ».
+Les sorts sont sans effet sur le Sorcier-Roi : avant l'effet, le jeu teste le type de la cible (champ +9 du monstre : 0x0B ou 0x0C avant la quête 15 du code, 0x0E ensuite) et affiche « CE SORT N'A AUCUN EFFET SUR UN ENNEMI ». Le sort n'est pas retiré dans ce cas ([bogue](bogues-reecriture.md#sorts)).
 
-`action_sort` (0x2C74), quand l'icône des sorts (icône 11) est enfoncée :
+`action_sort` (0x2C74), quand l'icône des sorts (icône 11) est enfoncée, pour l'elfe et l'enchanteur seulement (personnages 2 et 3) :
 
 1. Ouvre `inventaire_sorts` en mode 5 (DS:AD67) : le joueur choisit un sort, rangé dans la fiche (+0x16).
 2. Lit les propriétés du sort dans `proprietes_sorts` (DS:4387, un octet par sort : 1, 1, 3, 3, 1, 3, 1, 3, 3, 1, 1, 3) : bit 0 = peut viser un personnage, bit 1 = un monstre, bit 2 = une case vide (aucun sort ne l'a). La guérison du corps (12) peut donc viser un monstre, pas l'eau de guérison (2).
 3. Attend un clic sur la cible ; la zone (224, 180)-(240, 196) annule.
 4. Range la routine d'effet du sort (table `effets_sorts`, DS:5A6F, 13 entrées : les 12 sorts, puis le génie qui révèle la pièce ; le menu du génie, dans l'inventaire, remplace le sort 6 par 13) dans DS:4097, puis l'appelle (`jmp [0x4097]`, en 0x0F01) ; l'effet affiche son message par `sort_message`. Sans cible valide : « CE SORT N'A AUCUN EFFET SUR UN ENNEMI. IL A ETE GASPILLE ».
-5. `retire_sort` efface le bit du sort dans la fiche : chaque sort ne sert qu'une fois par quête, comme dans le jeu de plateau.
+5. `retire_sort` efface le bit du sort dans la fiche (avant la vérification de la vue : un sort perdu faute de voir la cible est retiré) : chaque sort ne sert qu'une fois par quête, comme dans le jeu de plateau. Sauf le génie qui révèle la pièce, rangé comme sort 13 : son bit n'est pas le bon, et le génie reste ([bogue](bogues-reecriture.md#sorts)).
 
 Il faut voir la cible ([ligne de vue](#ligne-de-vue)), sauf pour les sorts 6, 9 et 13, un sort sur soi-même, ou une cible dans la même pièce (zone 21 et plus). Sinon le sort est gaspillé : « VOUS NE POUVEZ PAS JETER CE SORT A QUELQU'UN QUE VOUS NE VOYEZ PAS » pour un héros, message 0x56 pour un monstre.
 
