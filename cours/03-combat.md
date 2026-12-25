@@ -102,6 +102,22 @@ Avec les fréquences des faces vues à la leçon 1 (crâne 128/256, bouclier bla
 
 Les monstres se défendent mal : un bouclier noir sur six faces. Les héros se défendent bien : quatre faces sur six. Si le héros ne comptait que les boucliers blancs (deux faces sur six), l'orc le toucherait 62,6 % du temps au lieu de 37,4 %. Le jeu PC est donc plus clément que le jeu de plateau dont il s'inspire.
 
+### Choisir sa cible
+
+Avant l'attaque, `modeAttaque` ouvre la carte et attend un clic sur un monstre. Puis `portee_attaque` rend un code, et un aiguillage choisit la suite :
+
+```js
+const portee = d.resultatVise;
+if (portee === PORTEE.permise) return this.sauter(QUEST.attaque_heros);
+if (portee === PORTEE.horsDeVue) return this.sauter(QUEST.fin_action);
+if (portee === PORTEE.arbaleteAuContact || portee === PORTEE.murOuVueCoupee) {
+  return yield* this.messageAttaque(MESSAGE_ATTAQUE.pasTirerDIci);
+}
+return yield* this.messageAttaque(MESSAGE_ATTAQUE.horsDePortee);
+```
+
+Les codes FDh et FEh sont des nombres négatifs (−3 et −2) rangés dans un octet : une façon courante, en assembleur, de rendre « une erreur » avec la même valeur de retour que le résultat.
+
 ## Ce qu'en faisait la machine de 1991
 
 Les sauvegardes tiennent 32 personnages dans `QUEST.SAV`, 1 376 octets : 17 octets pour chaque nom, 26 pour chaque fiche. Avec des disquettes de 720 Ko et des PC à 640 Ko de mémoire, un octet par information « oui ou non » aurait été un gaspillage : huit tiennent dans un octet.

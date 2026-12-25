@@ -53,6 +53,35 @@ C'est une méthode **gloutonne** : elle prend toujours le pas qui rapproche, san
 
 `caseLibre` répond pour une case : 0 libre, 1 un personnage, 2 un occupant (meuble, autre monstre), 3 une autre zone. Le monstre ne sort donc jamais de sa pièce.
 
+### La brume de la mort : une machine à états
+
+Dans la 17e quête, un monstre en réserve n'avance pas vers les héros : c'est la brume de la mort, qui fait 6 pas par tour sur un circuit fixe, à travers les murs. Le jeu ne garde qu'un nombre, `pas_brume` (0 à 5), qui dit sur quel segment elle est. Chaque segment est une petite routine : un pas, et le segment suivant quand le bout est atteint. Le module les décrit par une table :
+
+```js
+const SEGMENTS_BRUME = [
+  [X, -1, (x) => x === 0],         // vers la gauche jusqu'à x = 0
+  [Y, -1, (y) => y === 0],         // vers le haut
+  [X, +1, (x, xy) => xy >= 24],    // vers la droite
+  [X, -1, (x) => x === 0],
+  [Y, +1, (y) => y >= 18],         // vers le bas
+  [X, +1, (x) => x === 24],
+];
+```
+
+C'est une **machine à états** : un état (le segment), une action par état (le pas), une condition de passage à l'état suivant. Après chaque pas, `brumeDeMort` retire un point de corps au premier héros de la case.
+
+### Les morts qui comptent
+
+Quand un monstre meurt, `retirerMonstre` l'efface, puis lit dans la table des types (5 octets par type) l'adresse d'une **routine de mort**. La plupart des types ont 0 : rien de plus. Les autres donnent une prime, lâchent un objet, font apparaître un escalier ou finissent le jeu :
+
+```js
+const routineDeMort = d.mot(MORTS_MONSTRES + entree);
+if (routineDeMort === 0) return undefined;     // pas de routine : un pointeur nul
+return this.sauter(routineDeMort, { bx: MORTS_MONSTRES + entree });
+```
+
+C'est la même idée que la table des sorts (leçon 12), avec en plus le « pointeur nul » qui veut dire « aucune fonction ». Les données décident du comportement : ajouter une prime à un type, c'est changer deux octets de la table, pas le code.
+
 ## Ce qu'en faisait la machine de 1991
 
 Le 8086 garde le résultat de sa dernière opération dans des indicateurs : zéro, signe, retenue (CF, posée quand une addition déborde). Une routine peut « rendre » une réponse par un indicateur : l'appelant fait un saut conditionnel juste après l'appel (`jae` saute si la retenue est à 0). C'est rapide, mais fragile : la réponse dépend de la dernière instruction qui a touché l'indicateur.
@@ -70,7 +99,7 @@ this.machine.bx = place;
 return suivante > 0xffff;              // retenue : toujours fausse
 ```
 
-La limite ne joue donc jamais : un monstre qui a un chemin libre vers un héros de sa pièce l'atteint et l'attaque, quelle que soit la distance. Un autre bogue : `caseLibre` ne regarde que les quatre premières fiches. Sir Ragnar, le cinquième personnage, ne bloque jamais un monstre. Les deux sont dans [bogues-reecriture.md](../original/notes/bogues-reecriture.md#monstres).
+La limite ne joue donc jamais : un monstre qui a un chemin libre vers un héros de sa pièce l'atteint et l'attaque, quelle que soit la distance. Un autre bogue : `caseLibre` ne regarde que les quatre premières fiches. Sir Ragnar, le cinquième personnage, ne bloque jamais un monstre. Les deux sont dans [bogues-reecriture.md](../original/notes/bogues-reecriture.md#monstres), avec ceux de la brume (un seul héros touché par case) et de la prime d'Ulag (le message promet 200 pièces, le héros en reçoit 100).
 
 ## Exercices
 
@@ -80,7 +109,9 @@ La limite ne joue donc jamais : un monstre qui a un chemin libre vers un héros 
 
 3. **Corriger, dans une copie.** Faire que `pasChemin` rende `true` quand `deplacementRestant` tombe à 0. Les monstres s'arrêtent-ils en chemin ? `node outils/lisible.mjs 100 monstre_vise` doit signaler des écarts.
 
-4. **Aller plus loin.** Le chemin est construit en entier avant que le monstre bouge. Pourquoi est-ce plus simple pour l'affichage, et qu'est-ce qui pourrait mal tourner si un autre monstre bougeait entre-temps ?
+4. **Machine à états.** Dessiner le circuit de la brume sur une grille de 26 × 19 à partir de `SEGMENTS_BRUME`, depuis la case de départ de la 17e quête. Combien de tours lui faut-il pour en faire le tour ? Réécrire `pasBrume` avec un `switch` sur `pas_brume` : laquelle des deux écritures préférez-vous, et pourquoi ?
+
+5. **Aller plus loin.** Le chemin est construit en entier avant que le monstre bouge. Pourquoi est-ce plus simple pour l'affichage, et qu'est-ce qui pourrait mal tourner si un autre monstre bougeait entre-temps ?
 
 ## Pour aller plus loin
 

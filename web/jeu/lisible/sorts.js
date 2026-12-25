@@ -8,7 +8,7 @@
 // Chaque effet finit par un message (sort_message : message, pause, fin de l'action), par la mort
 // d'un héros (mort_puis_fin_action), ou par la mort d'un monstre.
 
-import { Module, QUEST } from './module.js';
+import { Module, QUEST, SEGMENT } from './module.js';
 import { Fiche, EFFET_SORT, OCTET, MOT, definirVariables } from './donnees.js';
 import { FACE } from './combat.js';
 
@@ -43,6 +43,20 @@ const A_BOUGE = 0x02;                     // etat_action
 const SORCIER_ROI = { types: 0x0c, typeExtension: 0x0e };  // types 11 et 12 (11 + 1 et 12, bit 0 effacé)
 const QUETE_EXTENSION = 0x0f;
 const DECALAGE_GRILLE_ZONES = 0x400;      // grille des occupants - grille des zones
+const DECALAGE_GRILLE_MURS = 0x200;       // grille des occupants - grille des murs
+const IMAGE_ANNULER = 0x3620;             // icône d'annulation, 16 × 16, dans seg_odds
+const POSITION_ANNULER = 180 * 320 + 224;
+const FICHE = { elfe: 0x4697, enchanteur: 0x46b1 };
+const HEROS_EN_JEU = 0x44a0;              // un octet par héros (0 à 3)
+const COMMANDES_JOUEURS = 0x3195;         // commande du joueur de chaque héros (QUEST.CFG)
+const ELFE = 2;
+const ELEMENTS = 4;                       // air, feu, terre, eau
+const ELEMENTS_SORTS = 0xac13;            // un octet par élément : 0 libre, 1 elfe, 2 enchanteur
+const LIBRE = 0;
+const SORTS_ELEMENTS = 0xacd9;            // bits de +0x0B et +0x0C de chaque élément
+const ZONES_ELEMENTS = 0xaa82;            // zones cliquables des 4 cartes
+const TEXTE_CHOIX = { elfe: 0x1b4, enchanteur: 0x1b6 };
+const BOUCLE_REGARDER = 0x0cbb;           // boucle de mode_regarder, après l'ouverture de la carte
 const CORPS_DEPART = 0x4394;
 const ETAT_ACTION = 0x3f9b;
 const ENCHANTEUR = 3;
@@ -357,6 +371,20 @@ export class Sorts extends Module {
     return this.message(MESSAGE.genieBlesse);
   }
 
+  // sort_genie_revele (0x102D) : le génie révèle la pièce de l'autre côté de la case désignée
+  // (deux lignes plus haut dans la grille des murs), la carte est redessinée avec l'icône
+  // d'annulation en (224, 180), puis le joueur regarde la carte comme avec l'icône « regarder »
+  // (mode_regarder, sans retour) jusqu'au bouton droit ou à l'annulation.
+  *sortGenieRevele() {
+    const d = this.donnees;
+    yield* this.appeler(QUEST.revele_derriere_porte, { bx: d.caseDesignee - DECALAGE_GRILLE_MURS });
+    yield* this.appeler(QUEST.dessine_carte);
+    yield* this.copierImage(SEGMENT.odds, IMAGE_ANNULER, POSITION_ANNULER, 16, 16);
+    yield* this.appeler(QUEST.sauve_tampon);
+    yield* this.appeler(QUEST.affiche_tampon);
+    return this.sauter(BOUCLE_REGARDER);
+  }
+
   // Traversée de la roche : passer à travers un mur. Lancée par l'enchanteur après avoir bougé,
   // elle ne vaut qu'au tour suivant (bit 0x80, activé par fin_tour) ; sinon tout de suite (0x20).
   sortTraverseRoche(adresse) {
@@ -364,6 +392,81 @@ export class Sorts extends Module {
     const tourSuivant = d.personnageCourant === ENCHANTEUR && (d.octet(ETAT_ACTION) & 0x01);
     const bit = tourSuivant ? EFFET_SORT.traverseeRocheLancee : EFFET_SORT.traverseeRoche;
     return this.poserEffet(adresse, bit, MESSAGE.traverseRoche);
+  }
+
+  // ---- Choix des sorts au départ de la quête
+
+  // attribue_sorts (0x7F74) : l'elfe et l'enchanteur perdent leurs sorts, choisissent les éléments
+  // (choix_elements), puis chacun reçoit les trois sorts de ses éléments (sorts_elements : bits de
+  // +0x0B et +0x0C). Si les deux héros jouent, un élément resté libre va à l'enchanteur.
+  *attribuerSorts() {
+    const d = this.donnees;
+    for (const fiche of [FICHE.elfe, FICHE.enchanteur]) {
+      d.ecrireOctet(fiche + 0x0b, 0);
+      d.ecrireOctet(fiche + 0x0c, 0);
+    }
+    yield* this.appeler(QUEST.choix_elements);
+    const deuxLanceurs = d.octet(HEROS_EN_JEU + ELFE) !== 0 && d.octet(HEROS_EN_JEU + ENCHANTEUR) !== 0;
+    for (let element = 0; element < ELEMENTS; element++) {
+      let proprietaire = d.octet(ELEMENTS_SORTS + element);
+      if (proprietaire === LIBRE) {
+        if (!deuxLanceurs) continue;
+        proprietaire = 2;
+        d.ecrireOctet(ELEMENTS_SORTS + element, proprietaire);
+      }
+      const fiche = proprietaire === 1 ? FICHE.elfe : FICHE.enchanteur;
+      const bits = SORTS_ELEMENTS + 2 * element;
+      d.ecrireOctet(fiche + 0x0b, d.octet(fiche + 0x0b) | d.octet(bits));
+      d.ecrireOctet(fiche + 0x0c, d.octet(fiche + 0x0c) | d.octet(bits + 1));
+    }
+  }
+
+  // choix_elements (0x7FD1) : l'enchanteur choisit trois éléments (un seul si l'elfe joue aussi),
+  // puis l'elfe un, chacun avec les commandes de son joueur (souris, clavier ou joystick).
+  *choisirElements() {
+    const d = this.donnees;
+    const elfe = d.octet(HEROS_EN_JEU + ELFE);
+    const enchanteur = d.octet(HEROS_EN_JEU + ENCHANTEUR);
+    if (((elfe + enchanteur) & 0xff) === 0) return undefined;
+    d.choixMenu = 0;
+    d.ecrireMot(ELEMENTS_SORTS, 0);
+    d.ecrireMot(ELEMENTS_SORTS + 2, 0);
+    if (enchanteur !== 0) {
+      d.choixMenu = 2;
+      d.commandeType = d.octet(COMMANDES_JOUEURS + ENCHANTEUR);
+      for (let choix = elfe !== 0 ? 1 : 3; choix > 0; choix--) {
+        yield* this.appeler(QUEST.choisit_element, { si: TEXTE_CHOIX.enchanteur });
+      }
+    }
+    if (d.octet(HEROS_EN_JEU + ELFE) === 0) return undefined;
+    d.choixMenu = 1;
+    d.commandeType = d.octet(COMMANDES_JOUEURS + ELFE);
+    return this.sauter(QUEST.choisit_element, { si: TEXTE_CHOIX.elfe });
+  }
+
+  // choisit_element (0x802A) : le message SI (« ... CHOISIS TES SORTS ») sur les cartes des
+  // éléments encore libres ; un clic sur une carte libre la donne au héros (choix_menu : 1 elfe,
+  // 2 enchanteur). Un clic sur une carte déjà prise est ignoré.
+  *choisirElement(message) {
+    const d = this.donnees;
+    const m = this.machine;
+    yield* this.appeler(QUEST.dessine_elements);
+    yield* this.appeler(QUEST.affiche_chaine_sans_fond, { si: message });
+    yield* this.appeler(QUEST.sauve_tampon);
+    for (;;) {
+      yield* this.appeler(QUEST.curseur_memorise);
+      yield* this.appeler(QUEST.curseur_dessine);
+      yield* this.appeler(QUEST.affiche_tampon);
+      yield* this.appeler(QUEST.curseur_efface);
+      yield* this.appeler(QUEST.lit_commandes);
+      yield* this.appeler(QUEST.zone_cliquee, { si: ZONES_ELEMENTS });
+      if (m.bx < 2 || m.bx > 8) continue;
+      const element = ((m.bx & 0xff) >> 1) - 1;
+      if (d.octet(ELEMENTS_SORTS + element) !== LIBRE) continue;
+      d.ecrireOctet(ELEMENTS_SORTS + element, d.choixMenu);
+      yield* this.appeler(QUEST.son_clic);
+      return this.sauter(QUEST.attend_relache_boutons);
+    }
   }
 
   lancerDe() {

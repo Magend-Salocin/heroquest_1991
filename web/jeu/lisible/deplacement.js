@@ -13,7 +13,7 @@
 // de la boucle du tour). Une action (attaque, fouille, sort) après avoir bougé arrête le
 // déplacement (finDeplacement), sauf avec la potion héroïque.
 
-import { Module, QUEST } from './module.js';
+import { Module, QUEST, SEGMENT } from './module.js';
 import { TABLES, Fiche, EFFET_SORT, ARMURE, OBJET_QUETE, POTION, OCTET, MOT, definirVariables } from './donnees.js';
 
 definirVariables({
@@ -59,6 +59,11 @@ definirVariables({
 export const ETAT_ACTION = { aBouge: 0x01, aAgi: 0x02, nePeutPlusBouger: 0x04, actionFaite: 0x08 };
 
 const LARGEUR = 26;
+const IMAGES_DES = 0x4b67;
+const DES = { position: 0xcb1d, taille: 0x20 };                  // (157, 162)
+const CHIFFRES = { image: 0x5960, tailleImage: 0x60, largeur: 8, hauteur: 12, dizaine: 0xda25, unite: 0xda2d };
+const ERREUR_FICHIER = 0x37e9;           // mot réutilisé, remis à 0
+const GRILLE_OCCUPANTS = 0x586f;
 const DE_LA_GRILLE_DES_MURS = { zones: -0x200, occupants: 0x200 };
 
 // Octet de la grille des murs : bord gauche et bord haut de la case.
@@ -157,6 +162,51 @@ export class Deplacement extends Module {
       d.deplacementRestant += de;
     }
     return de;
+  }
+
+  // ---- Animation des dés de déplacement (32 × 32 en (157, 162)) et résultat en chiffres
+
+  // image_des (0x4F9B) : image suivante de l'animation (0 à 3) ; sur l'image 0, le bruit des dés
+  // et le déplacement restant. L'écran est envoyé, puis le fond des dés aussitôt restauré dans le
+  // tampon, prêt pour l'image suivante.
+  *imageDes() {
+    const d = this.donnees;
+    const m = this.machine;
+    m.bx = IMAGES_DES + 2 * d.imageDesCourante;
+    d.ecrireMot(ERREUR_FICHIER, 0);
+    yield* this.copierImage(SEGMENT.odds, d.mot(m.bx), DES.position, DES.taille, DES.taille);
+    if (d.imageDesCourante === 0) yield* this.appeler(QUEST.affiche_deplacement);
+    yield* this.appeler(QUEST.affiche_tampon);
+    yield* this.appeler(QUEST.efface_des);
+    d.imageDesCourante = (d.imageDesCourante + 1) & 3;
+  }
+
+  // efface_des (0x4FE4) : le fond des dés (restaure_rect).
+  *effacerDes() {
+    return this.sauter(QUEST.restaure_rect, { di: DES.position, bp: DES.taille, cx: DES.taille });
+  }
+
+  // affiche_deplacement (0x4F47) : le déplacement restant en chiffres de 8 × 12 ; la dizaine (1 ou
+  // 2) seulement au-delà de 9. Au-delà de 29, l'unité serait un « chiffre » de 10 ou plus.
+  *afficherDeplacement() {
+    const d = this.donnees;
+    const m = this.machine;
+    yield* this.appeler(QUEST.son_des);
+    const restant = d.deplacementRestant;
+    m.bp = CHIFFRES.dizaine;
+    m.ax = (m.ax & 0xff00) | (restant > 19 ? 2 : 1);
+    if (restant > 9) yield* this.afficherChiffre(m.ax & 0xff, CHIFFRES.dizaine);
+    let unite = d.deplacementRestant;
+    if (unite >= 10) unite -= 10;
+    if (unite >= 10) unite -= 10;
+    yield* this.afficherChiffre(unite, CHIFFRES.unite);
+  }
+
+  // affiche_chiffre (0x4F74) : chiffre AL (ODDS&SOD, 5960h + AL × 60h) à la position BP.
+  *afficherChiffre(chiffre, position) {
+    const m = this.machine;
+    m.dx = 0;
+    yield* this.copierImage(SEGMENT.odds, (CHIFFRES.image + chiffre * CHIFFRES.tailleImage) & 0xffff, position, CHIFFRES.largeur, CHIFFRES.hauteur);
   }
 
   // Lancer à l'écran (tirage_deplacement, 0x66F9) : le héros clignote et les dés tournent (un
@@ -322,12 +372,68 @@ export class Deplacement extends Module {
   // Quêtes 5 et 16 (porte_reveille, 0x0790) : la porte en (5, 3-4) devait réveiller le monstre 1.
   // Bogue de l'original : x et y sont comparés d'un coup (mot = 5, donc y = 0), puis y doit valoir
   // 3 ou 4 : la condition n'est jamais vraie. Le test est fait avant le pas, sur la fiche courante.
+  // Rend vrai si le monstre est réveillé.
   porteReveilleMonstre() {
     const d = this.donnees;
-    if (d.numeroQuete !== 4 && d.numeroQuete !== 15) return;
+    if (d.numeroQuete !== 4 && d.numeroQuete !== 15) return false;
     const fiche = this.ficheCourante;
-    if (d.mot(fiche.adresse + 1) !== 5 || fiche.y < 3 || fiche.y >= 5) return;
+    if (d.mot(fiche.adresse + 1) !== 5 || fiche.y < 3 || fiche.y >= 5) return false;
     d.ecrireOctet(MONSTRE_1_DRAPEAUX, d.octet(MONSTRE_1_DRAPEAUX) | 1);
+    return true;
+  }
+
+  // porte_reveille (0x0790) avec ses registres de sortie : AL = 1 si le monstre est réveillé ;
+  // DI = fiche courante dans les quêtes 5 et 16 (le drapeau du monstre s'il est réveillé).
+  porteReveille() {
+    const d = this.donnees;
+    const m = this.machine;
+    if (d.numeroQuete === 4 || d.numeroQuete === 15) m.di = d.adresseFicheCourante;
+    const reveille = this.porteReveilleMonstre();
+    if (reveille) m.di = MONSTRE_1_DRAPEAUX;
+    m.ax = (m.ax & 0xff00) | (reveille ? 1 : 0);
+  }
+
+  // ouvre_portes (0x0785) : l'icône ouvre les portes, puis le test de la porte qui réveille.
+  *ouvrirPortes() {
+    yield* this.appeler(QUEST.ouvre_portes_case);
+    this.porteReveilleMonstre();
+  }
+
+  // ouvre_portes_case (0x07C0) : icône « ouvrir la porte ». Les portes du héros DI s'ouvrent (bit
+  // 0x04), avec leur son, et ce qu'il y a derrière est révélé : porte du haut ou de gauche de sa
+  // case, porte de gauche de la case de droite, porte du haut de la case du dessous. Bogue : pour
+  // les portes de sa propre case, les tests « déjà ouverte » et « secrète » sont écrits avec les
+  // masques FBh et F7h et ne sautent jamais : une porte secrète pas encore trouvée en haut ou à
+  // gauche s'ouvre aussi. Si la case a les deux, seul le côté gauche est révélé.
+  *ouvrirPortesCase(fiche) {
+    const d = this.donnees;
+    const m = this.machine;
+    d.vueARefaire = 1;
+    yield* this.appeler(QUEST.adresse_case_perso, { di: fiche });
+    let caseMurs = (m.bx - DE_LA_GRILLE_DES_MURS.zones) & 0xffff;
+    m.bx = caseMurs;
+    if (this.murs(caseMurs) & (PORTE.gauche | PORTE.haut)) {
+      d.ecrireOctet(caseMurs, this.murs(caseMurs) | PORTE.ouverte);
+      yield* this.appeler(QUEST.son_porte);
+      const voisine = this.murs(caseMurs) & PORTE.gauche ? 1 : LARGEUR;
+      yield* this.appeler(QUEST.revele_derriere_porte, { bp: voisine, bx: (caseMurs - voisine) & 0xffff });
+    }
+    caseMurs = (caseMurs + 1) & 0xffff;
+    m.bx = caseMurs;
+    const droite = this.murs(caseMurs);
+    if (!(droite & (PORTE.ouverte | PORTE.secrete)) && (droite & PORTE.gauche)) {
+      d.ecrireOctet(caseMurs, droite | PORTE.ouverte);
+      yield* this.appeler(QUEST.son_porte);
+      yield* this.appeler(QUEST.revele_derriere_porte, { bx: caseMurs });
+    }
+    caseMurs = (caseMurs + LARGEUR - 1) & 0xffff;
+    m.bx = caseMurs;
+    if (caseMurs >= GRILLE_OCCUPANTS) return undefined;   // fin de la grille des murs
+    const dessous = this.murs(caseMurs);
+    if (dessous & (PORTE.ouverte | PORTE.secrete) || !(dessous & PORTE.haut)) return undefined;
+    d.ecrireOctet(caseMurs, dessous | PORTE.ouverte);
+    yield* this.appeler(QUEST.son_porte);
+    return this.sauter(QUEST.revele_derriere_porte, { bx: caseMurs });
   }
 
   // Le héros entre sur une case de piège caché (entre_piege, 0x4DC7) : la case change de code et

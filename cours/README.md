@@ -40,6 +40,9 @@ Les exercices se font dans une copie de travail (une branche git). Après une mo
 | 12 | [Les sorts](12-sorts.md) | table de routines (pointeurs de fonctions), sortie commune, mêmes données pour deux types |
 | 13 | [Les événements de quête](13-evenements.md) | drapeaux d'événements, valeur de retour et indicateurs du processeur |
 | 14 | [La fin d'une quête](14-fin-de-quete.md) | table de fonctions indexée, fin commune (appel terminal), test incomplet |
+| 15 | [Dessiner le plateau](15-plateau.md) | algorithme du peintre, tri par casiers, tuiles, positions précalculées, grille de drapeaux |
+| 16 | [Boîtes de message et écrans](16-messages.md) | interface décrite par des données, animation par un paramètre, sauvegarde du fond, mode immédiat |
+| 17 | [Le socle : tampon, texte et curseur](17-socle.md) | double tampon, table de sauts par matériel, texte à codes de contrôle, effacer ce qui bouge |
 
 Toutes les leçons suivent le même plan : [GABARIT.md](GABARIT.md).
 

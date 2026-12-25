@@ -66,7 +66,7 @@ Paramètres en DS : segment DS:3901, offset DS:3903, taille DS:3905, pointeur ve
 
 | Routine | Effet |
 | --- | --- |
-| `charge_fichier` (0x3981) | ouvrir, lire 0xFFFF octets au plus, fermer ; taille lue dans DS:3905 |
+| `charge_fichier` (0x3981) | ouvrir, lire 0xFFFF octets au plus, fermer ; DS:3905 devrait recevoir la taille lue, mais `fichier_lit` ferme déjà le fichier (pas de `ret`) : voir [bogues-reecriture.md](bogues-reecriture.md#socle) |
 | `sauve_fichier` (0x39A0) | créer, écrire DS:3905 octets, fermer |
 | `fichier_ouvre`, `fichier_lit`, `fichier_cree`, `fichier_ecrit`, `fichier_ferme` | int 21h AH = 3Dh, 3Fh, 3Ch, 40h, 3Eh |
 

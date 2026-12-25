@@ -42,6 +42,11 @@ const VUE = { caseVue: 0x40, bordVu: 0x80 };
 const MUR = { haut: 0x80, gauche: 0x40 };
 const PORTE = { haut: 0x20, gauche: 0x10, ouverte: 0x04 };
 const MURS = 0x200;                      // de la grille des zones à celle des murs
+const ROUTINE_VUE = 0x409c;              // DS:409C, adresse de la routine de la direction balayée
+const DIRECTIONS = ['haut', 'bas', 'gauche', 'droite'];
+// Instructions de l'original par case balayée (marque_case_ligne et le bord), puis pour passer à
+// la suivante (murs, porte, reveille_monstre_case sur une case vide).
+const INSTRUCTIONS_BALAYAGE = { case: 13, pas: 11 };
 
 export class LigneDeVue extends Module {
   // ---- index_case (0x607E) : index de la case (x, y), et AX = début de la rangée.
@@ -178,19 +183,39 @@ export class LigneDeVue extends Module {
     if (d.numeroQuete === QUETE_CHATEAU) return;
     const fiche = d.ficheCourante;
     this.machine.di = fiche.adresse;
-    for (const direction of ['haut', 'bas', 'gauche', 'droite']) {
-      const x = fiche.x;
-      const colonnes = x === 12 ? [12, 13] : x === 13 ? [13, 12] : [x];
-      for (const colonne of colonnes) yield* this.vueDepuisCase(direction, colonne, fiche.y);
-    }
+    for (const direction of DIRECTIONS) yield* this.vueDirection(fiche.adresse, direction);
+  }
+
+  // vue_direction (0x2723) : balaie une direction depuis la case du héros DI ; la routine de la
+  // direction est rangée en DS:409C.
+  *vueDirection(fiche, direction) {
+    const d = this.donnees;
+    d.ecrireMot(ROUTINE_VUE, QUEST[`vue_${direction}`]);
+    const x = d.octet(fiche + 1);
+    const colonnes = x === 12 ? [12, 13] : x === 13 ? [13, 12] : [x];
+    for (const colonne of colonnes) yield* this.vueDepuisCase(direction, colonne, d.octet(fiche + 2));
+  }
+
+  // La direction dont la routine est en DS:409C (vue_depuis_case y saute).
+  directionRangee() {
+    const routine = this.donnees.mot(ROUTINE_VUE);
+    const direction = DIRECTIONS.find((nom) => QUEST[`vue_${nom}`] === routine);
+    if (!direction) throw new Error(`vue_depuis_case : routine ${routine.toString(16)} inconnue`);
+    return direction;
   }
 
   // vue_depuis_case (0x2740) puis la routine de la direction.
   *vueDepuisCase(direction, x, y) {
     yield* this.appeler(QUEST.adresse_case, { cx: (y << 8) | x });
+    yield* this.balayer(direction, this.machine.bx, x, y);
+  }
+
+  // vue_haut (0x274F), vue_bas (0x277A), vue_gauche (0x27A6), vue_droite (0x27CF) : depuis la
+  // case (grille des zones) en x, y, jusqu'au bord du plateau, à un mur ou à une porte fermée.
+  *balayer(direction, caseZones, x, y) {
     const d = this.donnees;
-    let caseZones = this.machine.bx;
     for (;;) {
+      this.compter(INSTRUCTIONS_BALAYAGE.case);
       this.marquerCaseLigne(caseZones, x, y);
       const murs = caseZones + MURS;
       let suivante;
@@ -213,6 +238,7 @@ export class LigneDeVue extends Module {
         suivante = murs + 1; x += 1;
         if (!this.passe(d.octet(suivante), MUR.gauche, PORTE.gauche)) return;
       }
+      this.compter(INSTRUCTIONS_BALAYAGE.pas);
       yield* this.reveillerMonstreCase(suivante);
       caseZones = (suivante - MURS) & 0xffff;
     }

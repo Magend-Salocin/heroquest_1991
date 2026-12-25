@@ -94,6 +94,21 @@ return this.sauter(routine, { /* ... */ });
 
 Pendant le tour, la table active (`adresseZonesActives`) est celle du panneau d'icônes. Les autres écrans ont leurs propres tables de zones, par exemple l'écran des héros et l'armurerie (`zones_heros`, `zones_armurerie` dans [symboles.txt](../original/symboles.txt)). Hors de toute zone, le clic va au plateau (`clic_plateau`, leçon 4).
 
+### L'état des icônes
+
+Chaque icône du panneau a un état, un octet : 0Bh normale, 1Ch enfoncée (sous le curseur), 1 grisée, FFh cachée. Le dessin ne fait que lire cet état ; ce sont les règles qui l'écrivent. `iconesSelonSituation` décide, par exemple, que les fouilles sont grisées dès qu'un monstre éveillé est dans la pièce :
+
+```js
+for (let n = 0; n < NOMBRE_MONSTRES; n++) {
+  const monstre = MONSTRES + TAILLE_MONSTRE * n;
+  if (d.octet(monstre + 3) !== d.zoneHeros || d.octet(monstre + 6) === 0) continue;
+  this.poserIcone(ICONE.fouillePortes, ETAT_ICONE.grisee, false);
+  this.poserIcone(ICONE.fouilleTresor, ETAT_ICONE.grisee, false);
+}
+```
+
+Un second octet par icône, « à redessiner », évite de tout redessiner à chaque image : on ne recopie que ce qui a changé. C'est la séparation entre l'état (le modèle) et son affichage (la vue), que l'on retrouve dans les interfaces modernes.
+
 ## Ce qu'en faisait la machine de 1991
 
 En mode VGA 13h, l'écran fait 320 × 200 pixels, un octet par pixel : 64 000 octets, un dixième de la mémoire du PC. Le tampon a la même taille, dans son propre segment, et le jeu en garde une seconde copie, le fond sans les sprites. Copier 64 000 octets à chaque image était une opération lourde pour les processeurs de l'époque. Aujourd'hui, c'est la carte graphique qui fait ce travail.
@@ -115,6 +130,8 @@ Autre détail : `finDuTour` n'est pas remis à 0 par le tour, mais par le calcul
 3. **Modifier.** Dans une copie, retirer la ligne qui appelle `fin_tour` au bouton droit dans `passageDeLaBoucle`. Le bouton droit termine-t-il encore le tour dans la page ? `node outils/lisible.mjs 20 tour_personnage` doit signaler un écart.
 
 4. **Mesurer.** Dans une copie, compter les passages de `passageDeLaBoucle` et écrire le compte dans la console une fois par seconde (`performance.now()`). Combien d'images par seconde la boucle du tour produit-elle ? Comparer avec les 70 retours de trame par seconde du VGA.
+
+5. **Modèle et vue.** Dans l'inspecteur, regarder les octets +6 et +7 des icônes (DS:4277, 12 octets par icône) pendant que le curseur passe sur le panneau. Quelle icône est enfoncée, et quand l'octet « à redessiner » revient-il à 0 ?
 
 ## Pour aller plus loin
 

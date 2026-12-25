@@ -89,6 +89,33 @@ La ligne du milieu est le cœur de l'exclusion : on garde le bouclier et le casq
 
 Pour les armes, `armeEnMain` ne garde qu'un bit à la fois : prendre une arme, c'est écrire sa valeur à la place de l'ancienne. Recliquer l'arme en main la lâche.
 
+### L'écran : des pages et des sauts
+
+L'inventaire a trois pages : les catégories, les objets d'une catégorie, et les sorts. Le code de 1991 passe de l'une à l'autre par des sauts (`jmp`) vers des étiquettes au milieu d'une même routine, sans jamais revenir. La version lisible garde ces étiquettes comme points d'entrée et les relie par `sauter` :
+
+```js
+if (zone !== ZONE_SORTIE) return this.sauter(QUEST.utilise_objet);     // un objet cliqué
+if (d.modeInventaire === MODE.sorts) return this.sauter(QUEST.ferme_inventaire);
+return this.sauter(QUEST.page_categories);                              // retour aux catégories
+```
+
+C'est une **machine à états** dont les états sont des morceaux de code : chaque page dessine, attend un clic, puis désigne la page suivante.
+
+### Charger un fichier, jusqu'à ce que ça marche
+
+Les images de l'inventaire sont lues sur la disquette. En cas d'erreur, le jeu demande d'insérer la bonne disquette et recommence, sans limite :
+
+```js
+for (;;) {
+  d.erreurFichier = 0;
+  yield* this.appeler(QUEST.fichier_ouvre);
+  if (d.erreurFichier === 0) { /* lecture, et c'est fini */ }
+  yield* this.afficherMessage(messageDisquette);   // INTRODUISEZ VOTRE HEROQUEST DISQUETTE 3
+}
+```
+
+L'original répète ce bloc dix fois, copié à la main pour chaque fichier ; la version lisible en fait une fonction, `chargerFichier`.
+
 ## Ce qu'en faisait la machine de 1991
 
 Le 8086 a peu de registres (AX, BX, CX, DX, SI, DI, BP), et ils sont partagés par tout le programme. Par convention, CX sert de compteur de boucle : l'instruction `loop` le décrémente et reboucle tant qu'il n'est pas nul. Chaque routine doit sauvegarder (`push`) les registres qu'elle abîme, ou l'appelant doit savoir qu'ils seront abîmés. Rien ne le vérifie : c'est une discipline.
@@ -119,6 +146,8 @@ Deux autres comportements, relevés dans [bogues-reecriture.md](../original/note
 3. **Modifier une règle.** Dans une copie, permettre le bouclier avec la hache d'armes (retirer le refus dans `choisirArmure`, et le retrait du bouclier dans `choisirArme`). `node outils/lisible.mjs 200 utilise_objet` doit signaler un écart : sur quel octet ?
 
 4. **Corriger le bogue, dans une copie seulement.** Faire que `marquerEnService` garde son propre compteur. Construire à la main une fiche où le bogue se voit (un objet en service en dernière place de la liste, et un autre après lui) : combien d'objets ont un cadre avant et après la correction ?
+
+5. **La trousse à outils.** Lire `trousseOutils` dans [inventaire.js](../web/jeu/lisible/inventaire.js). Dans quel ordre les cases sont-elles regardées ? Que se passe-t-il quand un héros à 1 point de corps rate le désarmement ? Comparer avec [bogues-reecriture.md](../original/notes/bogues-reecriture.md#inventaire).
 
 ## Pour aller plus loin
 

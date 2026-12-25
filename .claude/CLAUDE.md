@@ -53,8 +53,8 @@ Toutes depuis `outils/`, sauf le serveur. Prérequis : Python 3.10+ (`pillow cap
 
 Sur Windows, la sortie console de Python est en cp1252 : les accents apparaissent mal dans le terminal, les fichiers écrits sont corrects.
 
-## État (9 décembre 2026)
+## État (25 décembre 2026)
 
-Phases 0 à 2 faites, le jeu se joue dans le navigateur (phase 3). En cours : réécriture lisible (135 routines de QUEST.EXE sur 381 : hasard, combat, déplacement, tour d'un personnage, objets de l'inventaire, fouilles, pièges, ligne de vue, monstres, sorts, événements de quête et de fouille, fin de quête ; suivi dans la section « Suivi » de ROADMAP.md) et phase 5 (cours dans `cours/`, inspecteur, vue moderne : [plan](../docs/PLAN-cours-vue-moderne.md)). Prochaines étapes dans [ROADMAP.md](../ROADMAP.md), section « Reste » des phases 3 et 4.
+Phases 0 à 2 faites, le jeu se joue dans le navigateur (phase 3). En cours : réécriture lisible (les 381 routines de QUEST.EXE, faites le 25 décembre 2026 : vue et carte du plateau, hasard, combat (avec le mode attaque et le gros plan), déplacement, tour d'un personnage (avec le panneau d'icônes), boîtes de message, écrans hors du plateau, mise en place des quêtes, inventaire (règles et écran), fouilles, pièges, ligne de vue, monstres (avec la brume et les morts spéciales), sorts (avec le choix des éléments), événements de quête et de fouille, fin de quête, et du socle le tampon, la copie des images, le texte, le curseur, les attentes, les commandes du joueur et le clavier, les fichiers, le son et la décompression, le lancement et la boucle de jeu ; suivi dans la section « Suivi » de ROADMAP.md) et phase 5 (cours dans `cours/`, inspecteur, vue moderne : [plan](../docs/PLAN-cours-vue-moderne.md)). Prochaines étapes dans [ROADMAP.md](../ROADMAP.md), section « Reste » des phases 3 et 4.
 
 Skill du projet : `/reecrire-routine` pour la réécriture lisible d'une routine.

@@ -69,6 +69,8 @@ La méthode garde ses variables locales et sa position entre deux étapes. Sans 
 
 Les routines qui ne font que calculer, sans rien attendre, restent des méthodes ordinaires : `calculerDefenseHeros` dans [combat.js](../web/jeu/lisible/combat.js), par exemple. `routines.js` les distingue par `etapes: true`.
 
+Une méthode peut aussi céder `PAUSE` sans rien appeler : `reprendre` rend alors 0xFFF0 à la machine, qui s'arrête là si sa tranche est finie et relancera la méthode à la suivante. Les routines longues du socle s'en servent (`sautPris`, dans [module.js](../web/jeu/lisible/module.js)) pour s'arrêter aux mêmes endroits que le code généré : voir la leçon 17.
+
 ## Ce qu'en faisait la machine de 1991
 
 Sous DOS, un programme a tout le PC pour lui. Il n'y a ni fils d'exécution, ni événements, ni rappel « quand l'utilisateur clique ». Le jeu interroge lui-même la souris à chaque tour de boucle (on appelle ça du *polling*), et il attend le bon moment pour dessiner en lisant en boucle un port de la carte VGA qui signale le retour du faisceau en haut de l'écran, 70 fois par seconde.

@@ -10,7 +10,7 @@
 // Au clic sur un objet, la table objets_champs donne le champ de la fiche concerné et la valeur
 // de l'objet dans ce champ ; la règle dépend du champ (utiliserObjet).
 
-import { Module, QUEST } from './module.js';
+import { Module, QUEST, SEGMENT } from './module.js';
 import { ARTEFACT, ARMURE, POTION, OCTET, definirVariables } from './donnees.js';
 
 definirVariables({
@@ -44,6 +44,79 @@ const PREMIER_OCCUPANT_NON_MONSTRE = 0x30;
 const CHAMP = { artefactsEnService: 0x12, armeEnMain: 0x11, armures: 0x13, sortChoisi: 0x16, potionsActives: 0x17 };
 const HACHE_ARMES = 0x08;               // bit de la hache d'armes dans +0x11
 const TROUSSE_OUTILS = 0x80;            // bit de la trousse à outils dans +0x11
+
+// Écran de l'inventaire.
+const MODE = { categories: 0, armes: 1, potions: 2, artefacts: 3, sorts: 5 };
+const FICHIER = {                         // pointeurs vers les noms de fichiers
+  wizback: { vga: 0x5ea8, ega: 0x5f44 },
+  invent: { vga: 0x5eb4, ega: 0x5f50 },
+  spellit: { vga: 0x5ebf, ega: 0x5f5b },
+  book: { vga: 0x5e37, ega: 0x5ed3 },
+  maps: { vga: 0x5e66, ega: 0x5f02 },
+};
+const MESSAGE_DISQUETTE = { 2: 0x0250, 3: 0x0252 };   // INTRODUISEZ VOTRE HEROQUEST DISQUETTE 2 ou 3
+const IMAGES_SORTS = { vga: 0x4680, ega: 0x2340 };    // place des images des sorts dans l'image annexe
+const FICHIER_SEGMENT = 0x3901;
+const FICHIER_OFFSET = 0x3903;
+const FICHIER_TAILLE = 0x3905;
+const FICHIER_NOM = 0x3907;
+const SEGMENT_ECRAN = 0x5e23;           // seg_ecran : l'écran de fond
+const SEGMENT_TAMPON = 0x1463;          // tampon de l'écran, relatif au chargement
+const SEGMENT_DONNEES = 0x097c;         // segment de données, relatif au chargement
+const MODE_VIDEO = 0x3190;
+const MODE_VIDEO_VGA = 8;
+const MODE_VIDEO_6 = 6;
+const MODE_VIDEO_4 = 4;
+const TEXTE_TRANSPARENT = 0x3759;
+const SANS_SPRITES = 0x3fe9;
+const ETAT_ICONE_DROITE = 0x42e9;       // icones_panneau, icône 9 (pas vers la droite), +6
+const BOUTON_DROIT = 0x20;
+const ZONES_CATEGORIES = 0xad82;        // 3 cartes, puis la sortie (zone 8)
+const ZONES_SORTIE_INVENTAIRE = 0xad9a;
+const ZONE_SORTIE_OBJETS = 0xae04;      // la sortie seule, 13e zone de zones_objets
+const ZONE_SORTIE = 0x1a;               // rendu de zone_cliquee pour la sortie dans zones_objets
+const CARTES_CATEGORIES = [[0x1780, 0x5088], [0x2f00, 0x50d0], [0x0000, 0x5040]];   // image, position (y × 320 + x)
+const IMAGE_SORTIE_ALLUMEE = 0x4020;
+const FIN_LISTE_OBJETS = 0xad68;        // mot juste avant liste_objets : aussi la base de la lecture par zone
+const NOMS_OBJETS = 0x44fe;             // objets : 4 octets par objet, d'abord le nom
+const BANDEAU_VIDE = 0xad40;
+const NUMERO_PREMIER_SORT = 0x30;
+const ZONES_OBJETS = 0xada4;            // 12 cases (x, y, puis 4 octets), 2 rangées de 6
+const IMAGES_OBJETS = 0x4500;           // image de chaque objet dans l'image annexe, par numéro × 2
+const IMAGE_CADRE = 0xa280;             // cadre d'un objet en service
+const IMAGE_SORTIE = 0x3420;            // icône de sortie, dans ODDS&SOD
+const POSITION_SORTIE = 0xe228;         // (296, 180)
+const OBJET_DESSINE = 0x37e9;           // mot temporaire (erreur_fichier, réutilisé)
+const POSITION_BANDEAU = 0x37f3;        // mot temporaire (saisie_chiffres_lus, réutilisé)
+const BANDEAU = { x: 32, y: 169, gauche: 0xc680, milieu: 0xc7c0, droite: 0xc900, milieux: 14 };
+
+// Génie.
+const SORT_GENIE = 6;
+const SORT_GENIE_REVELE = 13;
+const MESSAGE_GENIE = 0x007c;           // ORDONNEZ AU GENIE DE
+const BOUTON_GENIE = { reveler: 0, attaquer: 1, annuler: 2 };
+
+// Trousse à outils.
+const VOISINES = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]];   // la case du héros, puis haut, droite, bas, gauche
+const VOISINES_TABLE = 0x4399;          // la même table dans les données (2 octets par case)
+const VOISINES_RESTANTES = 0x37f7;      // compteur de la boucle, en mémoire
+const LARGEUR_PLATEAU = 26;
+const HAUTEUR_PLATEAU = 19;
+const NAIN = 1;
+const FACE_CRANE = 0;
+const DECALAGE_OCCUPANTS = 0x400;       // grille des occupants - grille des zones
+// Occupants des pièges : 31h à 33h fosses, 34h et 35h rochers, 36h lances. Le code teste aussi 37h,
+// que piege_case ne rend jamais.
+const PIEGE = { premier: 0x31, dernier: 0x36, rocher: 0x34, rocherB: 0x35, lances: 0x36 };
+const MESSAGE_TROUSSE = {
+  aucunPiege: 0x0048,                   // IL N'Y A PAS DE PIEGES SUR LESQUELS VOUS POUVEZ UTILISER V...
+  desarme: 0x0044,
+  rocherDegage: 0x0046,                 // VOUS DEGAGEZ LE ROCHER QUI BOUCHE LE PASSAGE
+  lancesEvitees: 0x0032,                // ... PIEGE A LANCES PAR MEGARDE MAIS VOUS AVEZ DE LA CHANCE
+  fosse: 0x010e,                        // ... VOUS TOMBEZ DANS LA FOSSE
+  rocherSurLaTete: 0x0036,              // UN ROCHER TOMBE DU TOIT SUR LA TETE DU BARBARE..., + 2 × personnage
+  lances: 0x0030,                       // ... PIEGE A LANCES PAR MEGARDE ET PERDEZ 1 POINT DE CORPS
+};
 
 const MESSAGE = {
   personnageNePeutPas: 0x002a,          // VOTRE PERSONNAGE / NE PEUT PAS UTILISER CELA
@@ -139,6 +212,16 @@ export class Inventaire extends Module {
         d.ecrireOctet(fiche.adresse + champ, valeur);
         return this.sauter(QUEST.page_objets);
     }
+  }
+
+  // choix_arme_mort (0x93B1) : code mort entre choix_arme et choix_artefact, qu'aucun saut
+  // n'atteint. Met l'arme DL en main (+0x11), ne garde que les 3 bits bas de +0x14, puis refait
+  // la page d'objets.
+  *choisirArmeMort(fiche, arme) {
+    const d = this.donnees;
+    d.ecrireOctet(fiche + 0x11, arme);
+    d.ecrireOctet(fiche + 0x14, d.octet(fiche + 0x14) & 7);
+    return this.sauter(QUEST.page_objets);
   }
 
   // Armures (+0x13) : une pièce se porte ou s'enlève. La cotte de mailles et l'armure de plates
@@ -290,5 +373,391 @@ export class Inventaire extends Module {
   *refuser(message) {
     yield* this.afficherMessage(message);
     return this.sauter(QUEST.page_objets);
+  }
+
+  // ---- Écran de l'inventaire
+
+  // inventaire_sorts (0x8C20) : ouvre l'inventaire (rien pour Sir Ragnar). Charge le fond (WIZBACK)
+  // et les images des objets (INVENT, décompressées dans l'image annexe) ; pour choisir un sort
+  // (mode 5, depuis action_sort), aussi les images des sorts (SPELLIT). Puis la page des catégories,
+  // ou directement la page des sorts.
+  *inventaireSorts() {
+    const d = this.donnees;
+    if (d.personnageCourant === SIR_RAGNAR) return undefined;
+    yield* this.chargerFichier(FICHIER.wizback, d.mot(SEGMENT_ECRAN), MESSAGE_DISQUETTE[3]);
+    yield* this.chargerFichier(FICHIER.invent, this.segmentTampon(), MESSAGE_DISQUETTE[3]);
+    yield* this.decompresserVersAnnexe(0);
+    if (d.modeInventaire === MODE.sorts) {
+      yield* this.chargerFichier(FICHIER.spellit, this.segmentTampon(), MESSAGE_DISQUETTE[3]);
+      yield* this.decompresserVersAnnexe(this.enVga() ? IMAGES_SORTS.vga : IMAGES_SORTS.ega);
+    }
+    d.ecrireOctet(TEXTE_TRANSPARENT, 0);
+    d.sansSprites = 1;
+    return yield* this.pageCategories();
+  }
+
+  // page_categories (0x8E67) : les trois cartes (armes et armures, potions, artefacts) et l'icône de
+  // sortie, allumée sous le curseur. Un clic sur une carte ouvre sa page ; la sortie ou le bouton
+  // droit ferme l'inventaire.
+  *pageCategories() {
+    const d = this.donnees;
+    const m = this.machine;
+    yield* this.appeler(QUEST.fond_vers_tampon);
+    if (d.modeInventaire === MODE.sorts) return yield* this.pageSorts();
+    for (const [image, position] of CARTES_CATEGORIES) yield* this.copierImage(SEGMENT.annexe, image, position, 64, 94);
+    yield* this.appeler(QUEST.sauve_tampon);
+    for (;;) {
+      yield* this.appeler(QUEST.curseur_memorise);
+      yield* this.dessinerSortie(ZONES_SORTIE_INVENTAIRE);
+      yield* this.afficherCurseur();
+      if (d.commandes & BOUTON_DROIT) return this.sauter(QUEST.ferme_inventaire);
+      yield* this.appeler(QUEST.zone_cliquee, { si: ZONES_CATEGORIES });
+      const zone = m.bx;
+      if (zone > 8 || zone < 2) continue;
+      yield* this.appeler(QUEST.attend_relache_boutons);
+      m.bx = zone;
+      const mode = { 2: MODE.armes, 4: MODE.potions, 6: MODE.artefacts }[zone];
+      if (mode === undefined) return this.sauter(QUEST.ferme_inventaire);
+      d.modeInventaire = mode;
+      return this.sauter(QUEST.page_objets);
+    }
+  }
+
+  // L'icône de sortie (296, 180), allumée quand le curseur est sur la zone de sortie.
+  *dessinerSortie(zonesSortie) {
+    yield* this.appeler(QUEST.zone_sous_curseur, { si: zonesSortie });
+    const image = this.machine.bx === 2 ? IMAGE_SORTIE_ALLUMEE : IMAGE_SORTIE;
+    yield* this.copierImage(SEGMENT.odds, image, POSITION_SORTIE, 16, 16);
+  }
+
+  *afficherCurseur() {
+    yield* this.appeler(QUEST.curseur_dessine);
+    yield* this.appeler(QUEST.affiche_tampon);
+    yield* this.appeler(QUEST.curseur_efface);
+    yield* this.appeler(QUEST.lit_commandes);
+  }
+
+  // page_objets (0x90E7) : la liste des objets de la catégorie (mode_inventaire), d'après les
+  // champs de bits de la fiche : ce que le héros possède, puis le cadre sur ce qu'il a en service.
+  *pageObjets() {
+    const d = this.donnees;
+    const m = this.machine;
+    this.viderListe();
+    m.di = d.adresseFicheCourante;
+    m.si = LISTE_OBJETS;
+    const fiche = d.adresseFicheCourante;
+    const champ = (decalage) => d.octet(fiche + decalage);
+    if (d.modeInventaire === MODE.armes) {
+      const armes = champ(0x0e) | (champ(0x0f) & 0x80);     // le bit 7 de +0x0F : 8e arme
+      yield* this.listerEtMarquer(armes, 8, 0x18, champ(CHAMP.armeEnMain));
+      m.si = d.mot(FIN_LISTE_OBJETS);
+      m.di = fiche;
+      yield* this.listerEtMarquer(champ(0x0f), 4, 0x28, champ(CHAMP.armures), false);
+    } else if (d.modeInventaire === MODE.potions) {
+      yield* this.listerEtMarquer(champ(0x10), 7, 0x00, champ(CHAMP.potionsActives));
+    } else if (d.modeInventaire === MODE.artefacts) {
+      yield* this.listerEtMarquer(champ(0x0d), 5, 0x0e, champ(CHAMP.artefactsEnService));
+    }
+    return yield* this.dessinerPage();
+  }
+
+  // Range les objets possédés (liste_bits, numéros à partir de `premier`), puis encadre ceux qui
+  // sont en service (marque_en_service). La place libre qui suit est notée (sauf pour les armures).
+  *listerEtMarquer(possedes, nombre, premier, enService, noterFin = true) {
+    const d = this.donnees;
+    yield* this.appeler(QUEST.liste_bits, { al: possedes, cx: nombre, bx: premier });
+    if (noterFin) d.ecrireMot(FIN_LISTE_OBJETS, this.machine.si);
+    this.machine.si = premier;
+    this.machine.cx = nombre;
+    this.machine.ax = (this.machine.ax & 0xff00) | enService;
+    if (enService !== 0) yield* this.appeler(QUEST.marque_en_service);
+  }
+
+  // Page des sorts (mode 5) : les sorts connus, +0x0B puis +0x0C, numérotés à partir de 0x30.
+  *pageSorts() {
+    const d = this.donnees;
+    const fiche = d.adresseFicheCourante;
+    this.viderListe();
+    yield* this.appeler(QUEST.liste_bits, { al: d.octet(fiche + 0x0b), cx: 6, di: fiche, si: LISTE_OBJETS, bx: NUMERO_PREMIER_SORT });
+    yield* this.appeler(QUEST.liste_bits, { al: d.octet(fiche + 0x0c), cx: 6, di: fiche });
+    return yield* this.dessinerPage();
+  }
+
+  viderListe() {
+    const d = this.donnees;
+    this.machine.es = this.machine.ds;
+    for (let place = 0; place < TAILLE_LISTE; place++) d.ecrireMot(LISTE_OBJETS + 2 * place, CASE_VIDE);
+    this.machine.ax = CASE_VIDE;
+    this.machine.cx = 0;
+  }
+
+  *dessinerPage() {
+    yield* this.appeler(QUEST.dessine_objets);
+    yield* this.appeler(QUEST.sauve_tampon);
+    return yield* this.boucleObjets();
+  }
+
+  // boucle_objets (0x91E2) : le nom de l'objet sous le curseur dans le bandeau ; un clic sur un objet
+  // l'utilise (utilise_objet) ; la sortie revient aux catégories, ou ferme l'inventaire des sorts ;
+  // le bouton droit ferme l'inventaire.
+  *boucleObjets() {
+    const d = this.donnees;
+    const m = this.machine;
+    for (;;) {
+      yield* this.appeler(QUEST.curseur_memorise);
+      yield* this.dessinerSortie(ZONE_SORTIE_OBJETS);
+      this.couleursBandeau();
+      yield* this.appeler(QUEST.affiche_texte, { bp: BANDEAU_VIDE });
+      if (d.mot(LISTE_OBJETS) !== CASE_VIDE) {
+        yield* this.appeler(QUEST.zone_sous_curseur, { si: ZONES_OBJETS });
+        const zone = m.bx;
+        if (zone >= 2 && zone <= 2 * TAILLE_LISTE) {
+          const objet = d.mot(FIN_LISTE_OBJETS + zone);
+          m.si = objet;
+          if (objet !== CASE_VIDE) {
+            const nom = d.mot(NOMS_OBJETS + ((2 * (objet & 0x7f)) & 0xffff));
+            yield* this.appeler(QUEST.affiche_chaine, { si: nom });
+          }
+        }
+      }
+      yield* this.afficherCurseur();
+      if (d.commandes & BOUTON_DROIT) return this.sauter(QUEST.ferme_inventaire);
+      yield* this.appeler(QUEST.zone_cliquee, { si: ZONES_OBJETS });
+      const zone = m.bx;
+      if (zone > ZONE_SORTIE || zone < 2) continue;
+      if (zone !== ZONE_SORTIE) return this.sauter(QUEST.utilise_objet);
+      yield* this.appeler(QUEST.attend_relache_boutons);
+      m.bx = zone;
+      if (d.modeInventaire === MODE.sorts) return this.sauter(QUEST.ferme_inventaire);
+      return this.sauter(QUEST.page_categories);
+    }
+  }
+
+  // Couleurs du bandeau selon la carte graphique (bandeau_vide : +4 encre, +5 fond).
+  couleursBandeau() {
+    const d = this.donnees;
+    const mode = d.mot(MODE_VIDEO);
+    if (mode === MODE_VIDEO_6) d.ecrireMot(BANDEAU_VIDE + 4, 0x030f);
+    if (mode === MODE_VIDEO_4) d.ecrireOctet(BANDEAU_VIDE + 4, 0x0f);
+    if (mode === MODE_VIDEO_4) d.ecrireOctet(BANDEAU_VIDE + 5, 0x0c);
+  }
+
+  // ferme_inventaire (0x8F5D) : efface l'écran, recharge le fond du plateau (BOOK) et les images de
+  // la carte (MAPS), puis fin de l'action. sans_sprites est remis comme avant (un mot).
+  *fermeInventaire() {
+    const d = this.donnees;
+    d.modeInventaire = MODE.categories;
+    d.ecrireOctet(TEXTE_TRANSPARENT, 1);
+    yield* this.appeler(QUEST.efface_tampon);
+    yield* this.appeler(QUEST.affiche_tampon);
+    d.ecrireOctet(ETAT_ICONE_DROITE, 0x0b);
+    const sansSprites = d.mot(SANS_SPRITES);
+    d.sansSprites = 1;
+    yield* this.chargerFichier(FICHIER.book, d.mot(SEGMENT_ECRAN), MESSAGE_DISQUETTE[2], true);
+    yield* this.chargerFichier(FICHIER.maps, this.segmentTampon(), MESSAGE_DISQUETTE[3]);
+    yield* this.decompresserVersAnnexe(0);
+    yield* this.appeler(QUEST.fond_vers_tampon);
+    d.ecrireMot(SANS_SPRITES, sansSprites);
+    return this.sauter(QUEST.fin_action);
+  }
+
+  // ---- Chargement des images
+
+  enVga() { return this.donnees.mot(MODE_VIDEO) === MODE_VIDEO_VGA; }
+  segmentTampon() { return (this.machine.L + SEGMENT_TAMPON) & 0xffff; }
+
+  // Charge un fichier (version VGA ou EGA) au début du segment donné. En cas d'erreur, « INTRODUISEZ
+  // VOTRE HEROQUEST DISQUETTE n » et nouvel essai, sans fin. Le clavier du jeu est retiré pendant
+  // l'accès au disque. Le chargement de BOOK note la taille lue avant de tester l'erreur.
+  *chargerFichier(fichier, segment, messageDisquette, tailleAvantTest = false) {
+    const d = this.donnees;
+    const m = this.machine;
+    d.ecrireMot(FICHIER_NOM, this.enVga() ? fichier.vga : fichier.ega);
+    d.ecrireMot(FICHIER_OFFSET, 0);
+    d.ecrireMot(FICHIER_SEGMENT, segment);
+    for (;;) {
+      d.erreurFichier = 0;
+      yield* this.appeler(QUEST.clavier_retire);
+      yield* this.appeler(QUEST.fichier_ouvre);
+      if (d.erreurFichier === 0) {
+        yield* this.appeler(QUEST.fichier_lit);
+        if (tailleAvantTest) d.ecrireMot(FICHIER_TAILLE, m.ax);
+        if (d.erreurFichier === 0) {
+          if (!tailleAvantTest) d.ecrireMot(FICHIER_TAILLE, m.ax);
+          yield* this.appeler(QUEST.clavier_installe);
+          return;
+        }
+      }
+      yield* this.appeler(QUEST.clavier_installe);
+      yield* this.afficherMessage(messageDisquette);
+      yield* this.appeler(QUEST.clavier_retire);
+    }
+  }
+
+  // Décompresse le fichier chargé dans le tampon vers l'image annexe (seg_annexe:offset).
+  *decompresserVersAnnexe(offset) {
+    const m = this.machine;
+    m.es = this.donnees.mot(SEGMENT.annexe);
+    m.ds = this.segmentTampon();
+    yield* this.appeler(QUEST.lz_decompresse, { si: 0, di: offset, cx: 0xffff });
+    m.ds = (m.L + SEGMENT_DONNEES) & 0xffff;
+  }
+
+  // dessine_objets (0x9527) : le fond, l'icône de sortie, le bandeau de texte, puis l'image de
+  // chaque objet de la page dans sa case (32 × 32), avec un cadre si l'objet est en service.
+  *dessinerObjets() {
+    const d = this.donnees;
+    yield* this.appeler(QUEST.fond_vers_tampon);
+    yield* this.copierImage(SEGMENT.odds, IMAGE_SORTIE, POSITION_SORTIE, 16, 16);
+    yield* this.appeler(QUEST.barre_texte);
+    for (let place = 0; place < TAILLE_LISTE; place++) {
+      const objet = d.mot(LISTE_OBJETS + 2 * place);
+      if (objet === CASE_VIDE) continue;
+      const zone = ZONES_OBJETS + 8 * place;
+      yield* this.appeler(QUEST.ligne_ecran, { bx: d.mot(zone), ax: d.mot(zone + 2) });
+      const position = this.machine.bx;
+      d.ecrireMot(OBJET_DESSINE, objet);
+      const image = d.mot(IMAGES_OBJETS + ((2 * (objet & 0x7f)) & 0xffff));
+      yield* this.copierImage(SEGMENT.annexe, image, position, 32, 32);
+      if (objet >= EN_SERVICE) yield* this.copierImage(SEGMENT.annexe, IMAGE_CADRE, position, 32, 32);
+    }
+    this.machine.cx = 0;
+    this.machine.si = LISTE_OBJETS + 2 * TAILLE_LISTE;
+    this.machine.di = ZONES_OBJETS + 8 * TAILLE_LISTE;
+  }
+
+  // barre_texte (0x95D6) : le bandeau du nom des objets en (32, 169), 16 morceaux de 16 × 20 :
+  // le bord gauche, 14 fois le milieu, le bord droit.
+  *barreTexte() {
+    const d = this.donnees;
+    yield* this.appeler(QUEST.ligne_ecran, { ax: BANDEAU.y, bx: BANDEAU.x });
+    d.ecrireMot(POSITION_BANDEAU, this.machine.bx);
+    yield* this.copierImage(SEGMENT.annexe, BANDEAU.gauche, d.mot(POSITION_BANDEAU), 16, 20);
+    for (let n = 0; n < BANDEAU.milieux; n++) {
+      d.ecrireMot(POSITION_BANDEAU, d.mot(POSITION_BANDEAU) + 16);
+      this.machine.cx = BANDEAU.milieux - n;
+      yield* this.copierImage(SEGMENT.annexe, BANDEAU.milieu, d.mot(POSITION_BANDEAU), 16, 20);
+    }
+    this.machine.cx = 0;
+    d.ecrireMot(POSITION_BANDEAU, d.mot(POSITION_BANDEAU) + 16);
+    yield* this.copierImage(SEGMENT.annexe, BANDEAU.droite, d.mot(POSITION_BANDEAU), 16, 20);
+  }
+
+  // ---- Choix d'un sort
+
+  // choix_sort (0x9685) : le sort cliqué (AL) devient le sort choisi de la fiche DI, puis
+  // l'inventaire se ferme ; action_sort demande ensuite la cible. Le génie ouvre d'abord son menu.
+  *choisirSort(adresseFiche, sort) {
+    const d = this.donnees;
+    d.ecrireOctet(adresseFiche + CHAMP.sortChoisi, sort);
+    d.objetChoisi = 1;
+    if (sort !== SORT_GENIE) return this.sauter(QUEST.ferme_inventaire);
+    return yield* this.menuGenie(adresseFiche);
+  }
+
+  // menu_genie (0x9696) : « ORDONNEZ AU GENIE DE » révéler la pièce (bouton 0, sort 13), attaquer
+  // (bouton 1, le sort 6 reste choisi) ou annuler (bouton 2). Bogue de l'original : l'annulation
+  // teste choix_menu = 2 et choix_menu = FEh à la fois, ce qui n'arrive jamais ; annuler, ou le
+  // bouton droit, révèle la pièce.
+  *menuGenie(adresseFiche) {
+    const d = this.donnees;
+    yield* this.afficherMessage(MESSAGE_GENIE);
+    if (d.choixMenu === BOUTON_GENIE.attaquer) return this.sauter(QUEST.ferme_inventaire);
+    this.machine.di = d.adresseFicheCourante;
+    d.ecrireOctet(d.adresseFicheCourante + CHAMP.sortChoisi, SORT_GENIE_REVELE);
+    return this.sauter(QUEST.ferme_inventaire);
+  }
+
+  // ---- Trousse à outils
+
+  // trousse_outils (0x96CB) : désarme le premier piège trouvé sur la case du héros, puis au-dessus,
+  // à droite, au-dessous et à gauche, dans sa zone. Le piège est effacé dans tous les cas. Le nain
+  // réussit toujours ; les autres ratent sur un crâne et perdent 1 point de corps (fosse, rocher sur
+  // la tête, lances), ou meurent s'ils n'en avaient qu'un. Bogue de l'original : à 0 point de
+  // corps, le compteur passe à 255 et le héros survit.
+  *trousseOutils(adresseFiche) {
+    const d = this.donnees;
+    const m = this.machine;
+    yield* this.appeler(QUEST.adresse_case_perso, { di: adresseFiche });
+    const fiche = m.di;
+    const zone = d.octet(fiche + 3);
+    m.dx = (m.dx & 0xff00) | zone;
+    let voisine = 0;
+    let piege = 0;
+    for (d.ecrireMot(VOISINES_RESTANTES, VOISINES.length); ; ) {
+      const [dx, dy] = VOISINES[voisine];
+      const x = (d.octet(fiche + 1) + dx) & 0xff;
+      const y = (d.octet(fiche + 2) + dy) & 0xff;
+      m.si = VOISINES_TABLE + 2 * voisine;
+      if (x < LARGEUR_PLATEAU && y < HAUTEUR_PLATEAU) {
+        m.cx = (y << 8) | x;
+        yield* this.appeler(QUEST.piege_case);
+        piege = m.ax & 0xff;
+        if (piege !== 0) break;
+      }
+      voisine++;
+      d.ecrireMot(VOISINES_RESTANTES, d.mot(VOISINES_RESTANTES) - 1);
+      if (d.mot(VOISINES_RESTANTES) === 0) {
+        return yield* this.messageTrousse(MESSAGE_TROUSSE.aucunPiege);
+      }
+    }
+    const registrePiege = m.ax;
+    m.bx = registrePiege;
+    if (d.personnageCourant !== NAIN) {
+      yield* this.appeler(QUEST.de_combat);
+      const face = m.bx & 0xff;
+      m.ax = (m.ax & 0xff00) | face;
+      m.bx = registrePiege;
+      if (face === FACE_CRANE) return yield* this.rateTrousse(fiche, piege);
+    }
+    let message = MESSAGE_TROUSSE.desarme;
+    if (piege === PIEGE.rocher || piege === PIEGE.rocherB) message = MESSAGE_TROUSSE.rocherDegage;
+    if (piege === PIEGE.lances) message = MESSAGE_TROUSSE.lancesEvitees;
+    return yield* this.messageTrousse(message);
+  }
+
+  *messageTrousse(message) {
+    yield* this.appeler(QUEST.affiche_message, { si: message, bx: message });
+    return this.sauter(QUEST.page_objets);
+  }
+
+  *rateTrousse(fiche, piege) {
+    const d = this.donnees;
+    let message = MESSAGE_TROUSSE.fosse;
+    if (piege === PIEGE.rocher || piege === PIEGE.rocherB) {
+      message = MESSAGE_TROUSSE.rocherSurLaTete + 2 * d.personnageCourant;
+      this.machine.ax = (2 * d.personnageCourant) & 0xff;
+    } else if (piege === PIEGE.lances) {
+      message = MESSAGE_TROUSSE.lances;
+    }
+    d.ecrireOctet(fiche + 6, d.octet(fiche + 6) - 1);
+    yield* this.appeler(QUEST.affiche_message, { si: message, bx: message });
+    this.machine.di = fiche;
+    if (d.octet(fiche + 6) !== 0) return this.sauter(QUEST.page_objets);
+    d.herosVise = d.personnageCourant;
+    yield* this.appeler(QUEST.mort_heros, { al: d.personnageCourant });
+    return this.sauter(QUEST.ferme_inventaire);
+  }
+
+  // piege_case (0x979A) : si la case (CL, CH) est dans la zone DL et porte un piège (occupants 31h
+  // à 36h), le piège est effacé et rendu dans AL ; sinon AL = 0. BX : la case (grille des zones).
+  *piegeCase() {
+    const d = this.donnees;
+    const m = this.machine;
+    const dx = m.dx;
+    yield* this.appeler(QUEST.adresse_case);
+    m.dx = dx;
+    const caseZones = m.bx;
+    let piege = 0;
+    if ((m.ax & 0xff) === (dx & 0xff)) {
+      const occupant = d.octet(caseZones + DECALAGE_OCCUPANTS);
+      if (occupant >= PIEGE.premier && occupant <= PIEGE.dernier) {
+        d.ecrireOctet(caseZones + DECALAGE_OCCUPANTS, 0);
+        piege = occupant;
+      }
+    }
+    m.ax = (m.ax & 0xff00) | piege;
+    m.bx = caseZones;
+    return undefined;
   }
 }

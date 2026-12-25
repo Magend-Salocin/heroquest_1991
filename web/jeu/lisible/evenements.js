@@ -36,6 +36,7 @@ const QUETE_OR_PRINCE = 3;               // 4e quête : le héros sorti peut rev
 const QUETE_SANS_FIN = 0x0f;             // à partir de la 16e quête : pas de routine de fin
 const SPRITE_AU_REPOS = 1;
 const ATTENTE_PAUSE_250 = 0xfa;
+const ATTENTE_PAUSE_150 = 0x96;
 const ZONES_PANNEAU = 0x48a4;            // zones cliquables du panneau pendant un tour
 const DEPART_OR_PRINCE = { x: 3, y: 11 };  // 4e quête : case de départ de celui qui retourne chercher l'or
 const COFFRES_OR_PRINCE = 3;
@@ -302,6 +303,15 @@ export class Evenements extends Module {
 
   // pause_250 (0x1124) : temporise 250.
   *pause250() { return this.sauter(QUEST.temporise, { cx: ATTENTE_PAUSE_250 }); }
+
+  // pause_150 (0x665E) : temporise 150.
+  *pause150() { return this.sauter(QUEST.temporise, { cx: ATTENTE_PAUSE_150 }); }
+
+  // affiche_et_pause (0x665B) : le tampon à l'écran, puis pause_150.
+  *afficherEtPause() {
+    yield* this.appeler(QUEST.affiche_tampon);
+    return yield* this.pause150();
+  }
 
   // ---- fin_quete (0x184E) : à la fin d'un pas, un héros sur l'escalier sort de la quête. Dans la
   // 4e quête, il garde sa place (il peut revenir chercher l'or). Puis la routine de fin de la quête

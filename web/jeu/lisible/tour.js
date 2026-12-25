@@ -16,7 +16,7 @@
 // icônes, afficher l'image, les événements de quête, la fin de quête. Le tour s'arrête quand
 // finDuTour est posé (icône fin du tour, mort, piège...).
 
-import { Module, QUEST, MESSAGE } from './module.js';
+import { Module, QUEST, MESSAGE, SEGMENT } from './module.js';
 import { ARTEFACT, EFFET_SORT, OCTET, MOT, definirVariables } from './donnees.js';
 
 definirVariables({
@@ -33,6 +33,31 @@ const COMMANDE = { boutonGauche: 0x10, boutonDroit: 0x20, quitter: 0x40 };
 const TAILLE_ZONE = 10;
 const FIN_DES_ZONES = 0xffff;
 const SPRITE_EN_MOUVEMENT = 2;            // premier octet d'un sprite pendant l'animation d'un pas
+
+// Panneau d'icônes (icones_panneau) : 12 icônes de 12 octets ; +6 état, +7 à redessiner.
+const ICONES_PANNEAU = 0x4277;
+const TAILLE_ICONE = 12;
+const FICHE_ELFE = 0x4697;                // l'elfe et l'enchanteur ont l'icône des sorts
+const DECALAGE_IMAGE = { grisee: 0x1800, enfoncee: 0x0c00 };
+const BOUTON_GAUCHE = 0x10;
+const SEGMENT_SOURCE = 0x374e;
+const SEGMENT_TAMPON = 0x1463;
+const NOMBRE_ICONES = 12;
+const ICONE_DE_ZONE = 0x41f3;             // icône de chaque zone de zones_panneau
+export const ICONE = {
+  finDuTour: 0, attaque: 1, inventaire: 2, regarder: 3, fouillePortes: 4, ouvrirPorte: 5,
+  gauche: 6, haut: 7, bas: 8, droite: 9, fouilleTresor: 10, sorts: 11,
+};
+export const ETAT_ICONE = { grisee: 0x01, normale: 0x0b, enfoncee: 0x1c, sorts: 0xfe, cachee: 0xff };
+// Fiches sans sorts : barbare, nain, Sir Ragnar (5e personnage).
+const FICHES_SANS_SORTS = [0x467d, 0x4663, 0x46cb];
+const SIR_RAGNAR = 4;
+const ETAT_ACTION_A_AGI = 0x02;
+const ETAT_ACTION_FAITE = 0x08;
+const ICONES_DE_RAGNAR_CACHEES = [ICONE.attaque, ICONE.inventaire, ICONE.fouilleTresor, ICONE.fouillePortes, ICONE.ouvrirPorte, ICONE.sorts];
+const MONSTRES = 0x4d4a;
+const NOMBRE_MONSTRES = 32;
+const TAILLE_MONSTRE = 10;
 
 // Retour au menu (étiquette dans partie, 0x02CD) quand le joueur quitte la quête.
 const QUITTE_LA_QUETE = 0x02cd;
@@ -166,6 +191,229 @@ export class Tour extends Module {
     if (zone.adresse === null) return this.sauter(QUEST.clic_plateau);
     const routine = d.mot(zone.adresse + 8);
     return this.sauter(routine, { bx: zone.adresse + 8, di: d.adresseFicheCourante, si: d.adresseSpriteCourant });
+  }
+
+  // ---- Panneau d'icônes
+
+  etatIcone(icone) { return this.donnees.octet(ICONES_PANNEAU + TAILLE_ICONE * icone + 6); }
+
+  poserIcone(icone, etat, aRedessiner = true) {
+    const d = this.donnees;
+    const adresse = ICONES_PANNEAU + TAILLE_ICONE * icone;
+    if (etat !== undefined) d.ecrireOctet(adresse + 6, etat);
+    if (aRedessiner) d.ecrireOctet(adresse + 7, 1);
+  }
+
+  sansSorts() { return FICHES_SANS_SORTS.includes(this.donnees.adresseFicheCourante); }
+
+  // icones_etat (0x5AB1) : CX icônes à partir de DI passent à l'état AL, à redessiner.
+  // Boucle loop : CX = 0 en ferait 65 536.
+  iconesEtat(adresse, nombre, etat) {
+    const d = this.donnees;
+    let reste = nombre === 0 ? 0x10000 : nombre;
+    for (; reste > 0; reste--) {
+      d.ecrireOctet(adresse + 7, 1);
+      d.ecrireOctet(adresse + 6, etat);
+      adresse = (adresse + TAILLE_ICONE) & 0xffff;
+    }
+    this.machine.di = adresse;
+    this.machine.cx = 0;
+  }
+
+  // fleches_grisees (0x5A72) : code mort. Les 4 flèches de déplacement grisées.
+  flechesGrisees() {
+    this.iconesEtat(ICONES_PANNEAU + ICONE.gauche * TAILLE_ICONE, 4, ETAT_ICONE.grisee);
+    this.machine.ax = (this.machine.ax & 0xff00) | ETAT_ICONE.grisee;
+  }
+
+  // icones_actives (0x5A7D) : toutes les icônes grisées (état 1) pendant l'animation du début du
+  // tour. L'icône des sorts est d'abord marquée FEh, ou cachée (FFh) pour un héros sans sorts,
+  // mais la boucle repasse ensuite sur les 12 icônes : seul le « à redessiner » en reste.
+  iconesActives() {
+    const d = this.donnees;
+    d.etatIconeSorts = this.sansSorts() ? ETAT_ICONE.cachee : ETAT_ICONE.sorts;
+    this.iconesEtat(ICONES_PANNEAU, NOMBRE_ICONES, ETAT_ICONE.grisee);
+    this.machine.ax = (this.machine.ax & 0xff00) | ETAT_ICONE.grisee;
+  }
+
+  // icones_init (0x5ABE) : les icônes à l'état normal (0Bh), sauf celle des sorts pour un héros
+  // sans sorts, puis l'état selon la situation (icones_selon_situation).
+  iconesInit() {
+    const nombre = NOMBRE_ICONES - (this.sansSorts() ? 1 : 0);
+    this.iconesEtat(ICONES_PANNEAU, nombre, ETAT_ICONE.normale);
+    this.machine.ax = (this.machine.ax & 0xff00) | ETAT_ICONE.normale;
+    this.iconesSelonSituation();
+  }
+
+  // icones_selon_situation (0x5AE4) : après une action, les fouilles et l'attaque sont grisées
+  // (l'attaque redevient normale tant que l'action n'est pas faite : potion héroïque), et les
+  // sorts aussi sauf avec la baguette de rappel. Avant toute action, les fouilles sont grisées si
+  // un monstre éveillé (drapeaux non nuls) est dans la zone du héros. Sir Ragnar n'a que les
+  // déplacements, regarder et la fin du tour.
+  iconesSelonSituation() {
+    const d = this.donnees;
+    const m = this.machine;
+    for (const icone of [ICONE.fouillePortes, ICONE.fouilleTresor, ICONE.sorts, ICONE.ouvrirPorte, ICONE.attaque]) {
+      this.poserIcone(icone);
+    }
+    if (d.etatAction & ETAT_ACTION_A_AGI) {
+      this.poserIcone(ICONE.fouillePortes, ETAT_ICONE.grisee, false);
+      this.poserIcone(ICONE.fouilleTresor, ETAT_ICONE.grisee, false);
+      if (d.etatIconeSorts !== ETAT_ICONE.cachee) {
+        if (d.baguetteDeRappel !== 1) d.etatIconeSorts = ETAT_ICONE.grisee;
+        this.poserIcone(ICONE.attaque, ETAT_ICONE.grisee, false);
+      }
+      m.di = d.adresseFicheCourante;
+      if (!(d.etatAction & ETAT_ACTION_FAITE)) this.poserIcone(ICONE.attaque, ETAT_ICONE.normale, false);
+    } else {
+      this.poserIcone(ICONE.fouillePortes, ETAT_ICONE.normale, false);
+      this.poserIcone(ICONE.fouilleTresor, ETAT_ICONE.normale, false);
+      for (let n = 0; n < NOMBRE_MONSTRES; n++) {
+        const monstre = MONSTRES + TAILLE_MONSTRE * n;
+        if (d.octet(monstre + 3) !== d.zoneHeros || d.octet(monstre + 6) === 0) continue;
+        this.poserIcone(ICONE.fouillePortes, ETAT_ICONE.grisee, false);
+        this.poserIcone(ICONE.fouilleTresor, ETAT_ICONE.grisee, false);
+      }
+      m.bx = (MONSTRES + TAILLE_MONSTRE * NOMBRE_MONSTRES) & 0xffff;
+      m.cx = 0;
+      m.ax = (m.ax & 0xff00) | d.zoneHeros;
+    }
+    if (d.personnageCourant === SIR_RAGNAR) {
+      for (const icone of ICONES_DE_RAGNAR_CACHEES) this.poserIcone(icone, ETAT_ICONE.cachee, false);
+    }
+  }
+
+  // survol_icones (0x6464) : l'icône sous le curseur s'enfonce (1Ch) si elle est à l'état normal ;
+  // l'icône enfoncée auparavant revient à l'état normal. Rien n'est relâché hors des zones.
+  survolIcones() {
+    const d = this.donnees;
+    const m = this.machine;
+    const zone = this.zoneSousLeCurseur();
+    this.rendreZone(zone);
+    if (d.mot(zone.fin) === FIN_DES_ZONES) {
+      this.relacherIcones();
+      return;
+    }
+    this.relacherIcones();
+    const icone = d.octet(ICONE_DE_ZONE + (zone.rang & 0xff));
+    const adresse = ICONES_PANNEAU + TAILLE_ICONE * icone;
+    m.bx = ICONE_DE_ZONE;
+    m.ax = (TAILLE_ICONE * icone) & 0xffff;
+    m.dx = (m.dx & 0xff00) | TAILLE_ICONE;
+    m.si = adresse;
+    if (d.octet(adresse + 6) === ETAT_ICONE.normale) this.poserIcone(icone, ETAT_ICONE.enfoncee);
+  }
+
+  // relache_icones (0x648C) : la première icône enfoncée revient à l'état normal.
+  relacherIcones() {
+    const m = this.machine;
+    for (let icone = 0; icone < NOMBRE_ICONES; icone++) {
+      if (this.etatIcone(icone) === ETAT_ICONE.enfoncee) {
+        this.poserIcone(icone, ETAT_ICONE.normale);
+        m.si = ICONES_PANNEAU + TAILLE_ICONE * icone;
+        m.cx = NOMBRE_ICONES - icone;
+        return;
+      }
+    }
+    m.si = ICONES_PANNEAU + TAILLE_ICONE * NOMBRE_ICONES;
+    m.cx = 0;
+  }
+
+  // ---- Zones rectangulaires (x1, y1, x2, y2), table close par FFFFh
+
+  // zone_cliquee (0x4F05) : si le bouton gauche est enfoncé, attend le clic, puis BX = 2 × (rang
+  // + 1) de la zone sous le curseur. BX = 0 sans clic ; BX inchangé pendant un pas.
+  *zoneCliquee() {
+    const d = this.donnees;
+    const m = this.machine;
+    this.compter(2);
+    if (d.pasEnCours === 2) {
+      this.compter(1);
+      return undefined;
+    }
+    yield* this.sautPris();
+    m.bx = 0;
+    this.compter(3);
+    if (!(d.commandes & BOUTON_GAUCHE)) {
+      this.compter(1);
+      return undefined;
+    }
+    yield* this.sautPris();
+    this.compter(1);
+    yield* this.appeler(QUEST.attend_clic);
+    yield* this.zoneSousCurseur(m.si);
+    return undefined;
+  }
+
+  // zone_sous_curseur (0x4F1A) : BX = 2 × (rang + 1) de la zone de la table SI qui contient le
+  // curseur ; sans zone, le rang de la fin de table (aucun 0 pour dire « rien »).
+  // Compté bloc par bloc (2 par test), avec un retour à la machine à chaque saut pris, comme le
+  // code généré : elle tourne dans chaque attente d'un clic.
+  *zoneSousCurseur(table) {
+    const d = this.donnees;
+    const m = this.machine;
+    const x = d.sourisX;
+    const y = d.sourisY;
+    m.dx = x;
+    m.bp = y;
+    m.si = table;
+    m.bx = 2;
+    this.compter(3);
+    for (;;) {
+      this.compter(2);
+      if (d.mot(m.si) === FIN_DES_ZONES) break;
+      yield* this.sautPris();
+      const dedans = yield* this.dansZone(x, y, m.si);
+      if (dedans) break;
+      m.si = (m.si + 8) & 0xffff;
+      m.bx = (m.bx + 2) & 0xffff;
+      this.compter(3);
+      yield* this.sautPris();
+    }
+    this.compter(1);
+    return undefined;
+  }
+
+  // Les quatre bornes de la zone, une par bloc ; un test raté saute à la zone suivante.
+  *dansZone(x, y, zone) {
+    const d = this.donnees;
+    const tests = [() => x >= d.mot(zone), () => y >= d.mot(zone + 2), () => x <= d.mot(zone + 4), () => y <= d.mot(zone + 6)];
+    for (const test of tests) {
+      this.compter(2);
+      if (!test()) {
+        yield* this.sautPris();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // dessine_icones (0x5234) : les icônes du panneau selon leur état (grisée : image décalée de
+  // 1800h, enfoncée : de 0C00h), sauf les cachées ; la 12e (sorts) pour l'elfe et l'enchanteur.
+  *dessinerIcones() {
+    const d = this.donnees;
+    const m = this.machine;
+    const nombre = d.adresseFicheCourante >= FICHE_ELFE ? NOMBRE_ICONES : NOMBRE_ICONES - 1;
+    for (let n = 0; n < nombre; n++) {
+      const icone = ICONES_PANNEAU + TAILLE_ICONE * n;
+      const etat = d.octet(icone + 6);
+      if (etat === ETAT_ICONE.cachee) continue;
+      let image = d.mot(icone + 0x0a);
+      if (etat === ETAT_ICONE.grisee) image += DECALAGE_IMAGE.grisee;
+      if (etat === ETAT_ICONE.enfoncee) image += DECALAGE_IMAGE.enfoncee;
+      const segment = d.mot(SEGMENT.odds);
+      d.ecrireMot(SEGMENT_SOURCE, segment);
+      m.es = (m.L + SEGMENT_TAMPON) & 0xffff;
+      const ds = m.ds;
+      yield* this.appeler(QUEST.copie_image, {
+        ax: (segment & 0xff00) | etat, dx: image & 0xffff, si: image & 0xffff, di: d.mot(icone + 8),
+        bp: d.octet(icone + 4), cx: d.octet(icone + 5),
+      });
+      m.ds = ds;
+      d.ecrireOctet(icone + 7, 0);
+    }
+    m.si = ICONES_PANNEAU + TAILLE_ICONE * nombre;
+    m.cx = 0;
   }
 
   // ---- zone_panneau (0x64A7)

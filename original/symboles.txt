@@ -110,6 +110,7 @@
 0x5e2b  var   seg_graphics
 0x5e2d  var   seg_odds
 0x5e2f  var   seg_furn_brut
+0x5e31  var   seg_quete              segment du fichier de la quête (QUESTn.BIN), 83h paragraphes réservés par alloue_memoire
 0x5e35  var   seg_furn
 
 0x3726  table saut_copie_image       routines de copie selon le mode vidéo
@@ -142,10 +143,13 @@
 
 # ---- Déroulement d'une session
 0x7310  code  menu_titre             logo et 3 icônes ; clic -> table DS:AA1A (2 plateau, 4 héros, 6 armurerie) ; bit 0x40 = quitter
+0x732a  etiq  boucle_menu_titre      menu titre redessiné (logo, 3 icônes), puis attente d'un clic ; les écrans y reviennent
 0x73ed  code  choix_quete            icône plateau : quête, briefing (QUESTB, EQUESTS.BIN) ; « AUCUN PERSONNAGE ACTIF... »
 0x7717  code  ecran_heros            icône héros : choix et création des personnages
+0x771c  etiq  boucle_heros           écran des héros redessiné (portraits, sélection, boutons), puis attente d'un clic ; ses boutons y reviennent
 0x78cd  code  heros_renouvele        « LE PERSONNAGE A ETE RENOUVELE »
 0x8070  code  armurerie              icône armurerie : achats (« VOUS NE POUVEZ PAS VOUS PERMETTRE CELA »)
+0x807c  etiq  boucle_armurerie       armurerie redessinée (titre, héros, objets, or, achats marqués), puis attente d'un clic ; achats et choix du héros y reviennent
 0x8443  code  sauve_quest_sav        écrit QUEST.SAV
 0x0246  code  partie                 une quête : préparation des 4 joueurs (DS:3195-3198), puis le jeu
 0x8c20  code  inventaire_sorts       inventaire pendant la quête (WIZBACK, INVENT, SPELLIT) : armes et armures, potions, artefacts, sorts ; rien pour le personnage 4
@@ -279,6 +283,9 @@
 0x90e7  etiq  page_objets            refait la liste des objets de la page (mode_inventaire), la dessine, puis boucle_objets
 0x91e2  etiq  boucle_objets          boucle de la page d'objets : nom sous le curseur, clics
 0x8f5d  etiq  ferme_inventaire       ferme l'inventaire : recharge BOOK et MAPS, puis fin_action
+0x8e67  etiq  page_categories        page des trois catégories (armes et armures, potions, artefacts) ; les sorts vont droit à leur page
+0xad68  var   fin_liste_objets       place libre de liste_objets après les objets possédés (avant marque_en_service)
+0xad40  var   bandeau_vide           texte de contrôle du bandeau des noms (encre, position, espaces), affiché par affiche_texte
 0x9685  etiq  choix_sort             sort choisi (+0x16, AL) ; le génie ouvre son menu
 0x9313  etiq  choix_armure           +0x13 ; bouclier refusé avec la hache d'armes
 0x936a  etiq  choix_arme             +0x11 : une seule arme ; la trousse à outils désarme un piège
@@ -346,6 +353,7 @@
 # ---- Attaque du héros (voir original/notes/03-regles.md#attaque-du-héros)
 0x0a3e  code  portee_attaque         0 permis ; FCh hors de portée, FDh arbalète au contact, FEh mur ou ligne de vue coupée
 0x1f14  code  animation_combat       gros plan du combat ; retire la hache à main ou la lance lancée
+0x1fbf  etiq  gros_plan_combat       boucle d'images du gros plan : CX séquence du monstre, DX séquence du héros, BX position du monstre ; son après pas_en_file images
 0x3fb7  var   attaque_a_distance     1 : arme lancée ou tirée
 0x3fb3  var   attaque_repetee        bit 1 : seconde attaque du poison d'orc déjà faite
 
@@ -730,6 +738,7 @@
 0x602d  code  efface_ecran_tampon    efface l'écran (efface_ecran, mémoire vidéo), puis efface_tampon ; après mort_heros dans evt_coffre_100
 0x616b  code  affiche_tampon_rideau  envoie le tampon en 50 étapes de 4 lignes, l'image descendant depuis le haut de l'écran ; VGA en 0x6174, table DS:3F52
 0x624e  code  restaure_rect_es       recopie le rectangle DI (BP largeur, CX lignes) depuis la copie DS:5E35 vers ES, que la routine ne pose pas (le tampon, laissé par curseur_efface ?)
+0x6273  etiq  restaure_rect_tampon   entrée de restaure_rect_es atteinte depuis restaure_lignes : ES = tampon, DX = DS de l'appelant (la copie), puis la version du mode vidéo (table DS:3F70)
 0x6334  code  restaure_rect          recopie dans le tampon le rectangle DI (BP largeur, CX lignes) depuis la copie DS:5E35 ; VGA en 0x63C3, table DS:3F7A
 0x6598  code  restaure_tampon_combat inverse de sauve_tampon : recopie DS:5E35 dans le tampon (64 000 octets en VGA)
 0x665b  code  affiche_et_pause       affiche_tampon, puis pause_150

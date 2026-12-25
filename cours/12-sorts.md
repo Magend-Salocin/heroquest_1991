@@ -68,6 +68,27 @@ sortCourage(adresse) { return this.poserEffet(adresse, EFFET_SORT.courage, MESSA
 
 Cinq sorts se réduisent à « poser un bit dans les effets de la cible, puis afficher un message » : une seule fonction, `poserEffet`, les sert tous.
 
+### Choisir ses éléments
+
+Avant la quête, l'enchanteur choisit trois éléments (un seul si l'elfe joue), l'elfe un ; chaque élément apporte trois sorts. Le choix est rangé dans un tableau de 4 octets (0 libre, 1 elfe, 2 enchanteur), puis `attribuerSorts` traduit chaque élément en bits dans la fiche de son propriétaire :
+
+```js
+for (let element = 0; element < ELEMENTS; element++) {
+  let proprietaire = d.octet(ELEMENTS_SORTS + element);
+  if (proprietaire === LIBRE) {
+    if (!deuxLanceurs) continue;
+    proprietaire = 2;                                   // le reste va à l'enchanteur
+  }
+  // fiche +0x0B et +0x0C |= les bits des trois sorts de l'élément
+}
+```
+
+Le choix (une interface) et l'attribution (une règle) sont séparés : la règle se teste sans cliquer. Pour la vérifier quand même avec les clics, `lisible.mjs` promène la souris d'une carte à l'autre.
+
+### Le génie qui révèle
+
+Le génie a deux usages : attaquer, ou révéler une pièce. Le second n'a pas de cible (`heros_courant` = 6) : `sortGenieRevele` révèle la zone de l'autre côté de la case désignée, redessine la carte avec l'icône d'annulation, puis saute au milieu de la boucle « regarder » de l'icône d'observation. Le code de 1991 réutilise ainsi une boucle d'attente existante en y entrant par un saut, sans passer par son début.
+
 ### La résistance
 
 Les sorts de feu et le sommeil lancent des dés de combat. Un bouclier blanc fait résister :
